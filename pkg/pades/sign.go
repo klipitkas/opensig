@@ -11,10 +11,10 @@ import (
 	"io"
 	"time"
 
-	"github.com/opensig/opensig/internal/cms"
-	"github.com/opensig/opensig/internal/pdf"
-	"github.com/opensig/opensig/internal/revocation"
-	"github.com/opensig/opensig/internal/tsa"
+	"github.com/klipitkas/opensig/internal/cms"
+	"github.com/klipitkas/opensig/internal/pdf"
+	"github.com/klipitkas/opensig/internal/revocation"
+	"github.com/klipitkas/opensig/internal/tsa"
 )
 
 // Sign signs a PDF document according to PAdES-B-B, PAdES-B-T, or PAdES-B-LT.

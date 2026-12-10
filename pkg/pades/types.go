@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/opensig/opensig/internal/cms"
-	"github.com/opensig/opensig/internal/pdf"
-	"github.com/opensig/opensig/internal/revocation"
+	"github.com/klipitkas/opensig/internal/cms"
+	"github.com/klipitkas/opensig/internal/pdf"
+	"github.com/klipitkas/opensig/internal/revocation"
 )
 
 // Level represents the PAdES Baseline signature level (ETSI EN 319 142-1).

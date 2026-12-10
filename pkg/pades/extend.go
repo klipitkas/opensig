@@ -7,9 +7,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/opensig/opensig/internal/cms"
-	"github.com/opensig/opensig/internal/pdf"
-	"github.com/opensig/opensig/internal/revocation"
+	"github.com/klipitkas/opensig/internal/cms"
+	"github.com/klipitkas/opensig/internal/pdf"
+	"github.com/klipitkas/opensig/internal/revocation"
 )
 
 // Extend upgrades an already-signed PDF to PAdES-B-LT by collecting the certificate

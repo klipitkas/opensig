@@ -21,8 +21,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/opensig/opensig/internal/server"
-	"github.com/opensig/opensig/pkg/pades"
+	"github.com/klipitkas/opensig/internal/server"
+	"github.com/klipitkas/opensig/pkg/pades"
 )
 
 func makeMinimalPDF() []byte {

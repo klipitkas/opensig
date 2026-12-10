@@ -8,7 +8,7 @@ import (
 	"io"
 	"testing"
 
-	"github.com/opensig/opensig/pkg/pades"
+	"github.com/klipitkas/opensig/pkg/pades"
 )
 
 // makeLargePDF creates a valid multi-page PDF with ~sizeBytes of content stream data

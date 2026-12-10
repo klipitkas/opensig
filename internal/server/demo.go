@@ -23,8 +23,8 @@ import (
 	"golang.org/x/crypto/ocsp"
 	pkcs12 "software.sslmate.com/src/go-pkcs12"
 
-	"github.com/opensig/opensig/internal/cms"
-	"github.com/opensig/opensig/internal/tsa"
+	"github.com/klipitkas/opensig/internal/cms"
+	"github.com/klipitkas/opensig/internal/tsa"
 )
 
 type demoKit struct {

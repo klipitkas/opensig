@@ -14,7 +14,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/opensig/opensig/internal/netutil"
+	"github.com/klipitkas/opensig/internal/netutil"
 )
 
 var (

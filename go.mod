@@ -1,4 +1,4 @@
-module github.com/opensig/opensig
+module github.com/klipitkas/opensig
 
 go 1.26.0
 

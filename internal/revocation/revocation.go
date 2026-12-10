@@ -13,7 +13,7 @@ import (
 
 	"golang.org/x/crypto/ocsp"
 
-	"github.com/opensig/opensig/internal/netutil"
+	"github.com/klipitkas/opensig/internal/netutil"
 )
 
 // ValidationData holds DER-encoded certificates, OCSP responses, and CRLs

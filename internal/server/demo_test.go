@@ -11,8 +11,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/opensig/opensig/internal/server"
-	"github.com/opensig/opensig/pkg/pades"
+	"github.com/klipitkas/opensig/internal/server"
+	"github.com/klipitkas/opensig/pkg/pades"
 )
 
 func TestServer_DemoKitEndToEnd_LT(t *testing.T) {

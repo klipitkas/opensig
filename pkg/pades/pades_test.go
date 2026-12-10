@@ -33,10 +33,10 @@ import (
 	"golang.org/x/crypto/ocsp"
 	pkcs12 "software.sslmate.com/src/go-pkcs12"
 
-	"github.com/opensig/opensig/internal/cms"
-	"github.com/opensig/opensig/internal/revocation"
-	"github.com/opensig/opensig/internal/tsa"
-	"github.com/opensig/opensig/pkg/pades"
+	"github.com/klipitkas/opensig/internal/cms"
+	"github.com/klipitkas/opensig/internal/revocation"
+	"github.com/klipitkas/opensig/internal/tsa"
+	"github.com/klipitkas/opensig/pkg/pades"
 )
 
 // --- Test PKI & Local TSA / OCSP / CRL / AIA Infrastructure ---

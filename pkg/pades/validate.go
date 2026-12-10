@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opensig/opensig/internal/cms"
-	"github.com/opensig/opensig/internal/pdf"
-	"github.com/opensig/opensig/internal/revocation"
+	"github.com/klipitkas/opensig/internal/cms"
+	"github.com/klipitkas/opensig/internal/pdf"
+	"github.com/klipitkas/opensig/internal/revocation"
 )
 
 // Validate verifies all PAdES signatures embedded in a PDF document.

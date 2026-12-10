@@ -19,8 +19,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/opensig/opensig/internal/netutil"
-	"github.com/opensig/opensig/pkg/pades"
+	"github.com/klipitkas/opensig/internal/netutil"
+	"github.com/klipitkas/opensig/pkg/pades"
 )
 
 //go:embed openapi.yaml

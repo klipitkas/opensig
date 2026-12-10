@@ -15,7 +15,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/opensig/opensig/internal/tsa"
+	"github.com/klipitkas/opensig/internal/tsa"
 )
 
 var (

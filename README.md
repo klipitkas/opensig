@@ -88,7 +88,7 @@ go build -o opensig ./cmd/opensig
 
 ### Go Library
 ```go
-import "github.com/opensig/opensig/pkg/pades"
+import "github.com/klipitkas/opensig/pkg/pades"
 
 creds, _ := pades.LoadPKCS12(p12Bytes, "secret")
 
