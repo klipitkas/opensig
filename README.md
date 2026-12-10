@@ -50,9 +50,11 @@
 
 ### Docker (Production, ~15 MB, no demo code)
 ```bash
-docker build -t opensig .
-docker run -p 8080:8080 -e OPENSIG_TSA_URL="http://timestamp.digicert.com" opensig
+docker run -p 8080:8080 \
+  -e OPENSIG_TSA_URL="http://timestamp.digicert.com" \
+  ghcr.io/klipitkas/opensig:latest
 ```
+*(Or pin a release tag like `ghcr.io/klipitkas/opensig:v0.1.0`, or build locally with `docker build -t opensig .`.)*
 
 ### Local Interactive Demo (Zero Setup)
 Includes a built-in sample PDF, demo `.p12` signer, local RFC 3161 TSA, and local OCSP responder:
@@ -162,8 +164,7 @@ Measured on an 8-core Apple M1 Pro (`go test -run=^$ -bench=. -benchmem ./pkg/pa
 
 ## Reference
 
-<details>
-<summary><strong>REST API Endpoints</strong></summary>
+### REST API Endpoints
 
 | Endpoint | Description |
 |---|---|
@@ -175,10 +176,7 @@ Measured on an 8-core Apple M1 Pro (`go test -run=^$ -bench=. -benchmem ./pkg/pa
 | `GET /openapi.yaml` | OpenAPI 3.1 specification |
 | `GET /healthz` | Health check |
 
-</details>
-
-<details>
-<summary><strong>Server Flags (Production vs. Dev)</strong></summary>
+### Server Flags (Production vs. Dev)
 
 | Flag | Default | Description |
 |---|---|---|
@@ -191,10 +189,7 @@ Measured on an 8-core Apple M1 Pro (`go test -run=^$ -bench=. -benchmem ./pkg/pa
 | `--ui` | `false` | Serve the web UI at `GET /` (API-only when `false`) |
 | `--demo` | `false` | Enable `/v1/demo/*` endpoints (requires building with `-tags demo`) |
 
-</details>
-
-<details>
-<summary><strong>Resource Limits & Scaling</strong></summary>
+### Resource Limits & Scaling
 
 | Limit | Default | Notes |
 |---|---|---|
@@ -206,8 +201,6 @@ Measured on an 8-core Apple M1 Pro (`go test -run=^$ -bench=. -benchmem ./pkg/pa
 
 - **Peak RAM formula:** `~25 MB + (in-flight HTTP uploads × avg PDF size) + (active /v1/prepare sessions × avg PDF size)`
 - **Horizontal scaling:** `/v1/sign`, `/v1/extend`, and `/v1/validate` are 100% stateless. For multi-replica `/v1/prepare` + `/v1/complete`, enable sticky sessions on your load balancer.
-
-</details>
 
 ---
 
