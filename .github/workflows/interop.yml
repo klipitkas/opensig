@@ -48,7 +48,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq poppler-utils openssl
-          pip install -q pyhanko
+          pip install -q pyhanko pyhanko-cli
       - name: Build opensig & cross-validate with pdfsig and pyHanko
         run: |
           set -euo pipefail
