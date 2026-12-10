@@ -1,0 +1,111 @@
+name: Interop, Fuzzing & WASM
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  wasm:
+    name: WebAssembly Build (Zero-Server Browser)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - name: Build opensig.wasm
+        run: |
+          GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o opensig.wasm ./cmd/opensig-wasm
+          ls -lh opensig.wasm
+
+  fuzz:
+    name: Native Go Fuzzing (Zero-Panic Guard)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - name: Fuzz PDF Parser, Validator, and CMS Verifier
+        run: |
+          go test -fuzz=FuzzPDFParse -fuzztime=10s ./pkg/pades
+          go test -fuzz=FuzzValidate -fuzztime=10s ./pkg/pades
+          go test -fuzz=FuzzCMSVerify -fuzztime=10s ./pkg/pades
+
+  interop:
+    name: Cross-Validator Interop (pdfsig + pyHanko)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Poppler (pdfsig) & pyHanko
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils openssl
+          pip install -q pyhanko
+      - name: Build opensig & cross-validate with pdfsig and pyHanko
+        run: |
+          set -euo pipefail
+          go build -o opensig ./cmd/opensig
+
+          mkdir -p /tmp/interop && cd /tmp/interop
+
+          # 1. Generate Root CA + RSA-2048 signer + ECDSA P-256 signer
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 365 \
+            -subj "/CN=opensig Interop Root CA" \
+            -addext "basicConstraints=critical,CA:TRUE" \
+            -addext "keyUsage=critical,keyCertSign,cRLSign"
+
+          openssl req -newkey rsa:2048 -nodes -keyout rsa.key -out rsa.csr -subj "/CN=RSA Interop Signer"
+          openssl x509 -req -in rsa.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out rsa.pem -days 365 \
+            -extfile <(printf "keyUsage=critical,digitalSignature,nonRepudiation\n")
+
+          openssl ecparam -name prime256v1 -genkey -noout -out ec.key
+          openssl req -new -key ec.key -out ec.csr -subj "/CN=ECDSA Interop Signer"
+          openssl x509 -req -in ec.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out ec.pem -days 365 \
+            -extfile <(printf "keyUsage=critical,digitalSignature,nonRepudiation\n")
+
+          # 2. Generate a valid minimal PDF
+          python3 - <<'PY'
+          import io
+          buf = io.BytesIO()
+          buf.write(b"%PDF-1.4\n")
+          o1 = buf.tell(); buf.write(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+          o2 = buf.tell(); buf.write(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n")
+          o3 = buf.tell(); buf.write(b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\n")
+          xref = buf.tell()
+          buf.write(f"xref\n0 4\n0000000000 65535 f \n{o1:010d} 00000 n \n{o2:010d} 00000 n \n{o3:010d} 00000 n \n".encode())
+          buf.write(f"trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
+          open("sample.pdf", "wb").write(buf.getvalue())
+          PY
+
+          # 3. Sign with opensig (RSA-2048 visible + ECDSA P-256 invisible)
+          "$GITHUB_WORKSPACE/opensig" sign --in sample.pdf --out signed-rsa.pdf \
+            --cert rsa.pem --key rsa.key --level b --visible --reason "Interop RSA"
+          "$GITHUB_WORKSPACE/opensig" sign --in sample.pdf --out signed-ec.pdf \
+            --cert ec.pem --key ec.key --level b --reason "Interop ECDSA"
+
+          # 4. Validate with opensig
+          "$GITHUB_WORKSPACE/opensig" validate --in signed-rsa.pdf --ca ca.pem
+          "$GITHUB_WORKSPACE/opensig" validate --in signed-ec.pdf --ca ca.pem
+
+          # 5. Cross-validate with Poppler pdfsig
+          echo "=== pdfsig (RSA) ==="
+          pdfsig -nocert signed-rsa.pdf | tee rsa_pdfsig.txt
+          grep -q "Signature is Valid" rsa_pdfsig.txt
+
+          echo "=== pdfsig (ECDSA) ==="
+          pdfsig -nocert signed-ec.pdf | tee ec_pdfsig.txt
+          grep -q "Signature is Valid" ec_pdfsig.txt
+
+          # 6. Cross-validate with pyHanko (strict PAdES / cryptographic + trust check)
+          echo "=== pyHanko (RSA) ==="
+          pyhanko sign validate --trust ca.pem --pretty-print signed-rsa.pdf
+          echo "=== pyHanko (ECDSA) ==="
+          pyhanko sign validate --trust ca.pem --pretty-print signed-ec.pdf

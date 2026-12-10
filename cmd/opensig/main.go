@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/klipitkas/opensig/internal/server"
+	"github.com/klipitkas/opensig/pkg/fulcio"
 	"github.com/klipitkas/opensig/pkg/pades"
 )
 
@@ -31,6 +32,8 @@ func main() {
 	switch cmd {
 	case "sign":
 		err = runSign(args)
+	case "sign-keyless":
+		err = runSignKeyless(args)
 	case "extend":
 		err = runExtend(args)
 	case "validate":
@@ -56,10 +59,11 @@ func usage() {
 	fmt.Fprintf(os.Stderr, `opensig - Pure-Go PAdES (B-B / B-T / B-LT) PDF signing & validation tool
 
 Usage:
-  opensig sign     --in doc.pdf --out signed.pdf (--p12 cert.p12 [--pass secret] | --cert cert.pem --key key.pem) [options]
-  opensig extend   --in signed.pdf --out extended.pdf [--extra-certs chain.pem]
-  opensig validate --in signed.pdf [--ca roots.pem] [--live-revocation] [--json]
-  opensig serve    [--addr :8080] [--tsa http://...] [--ca roots.pem] [--live-revocation]
+  opensig sign         --in doc.pdf --out signed.pdf (--p12 cert.p12 [--pass secret] | --cert cert.pem --key key.pem) [options]
+  opensig sign-keyless --in doc.pdf --out signed.pdf --oidc-token <jwt> [--fulcio https://fulcio.sigstore.dev] [--tsa http://...]
+  opensig extend       --in signed.pdf --out extended.pdf [--extra-certs chain.pem]
+  opensig validate     --in signed.pdf [--ca roots.pem] [--live-revocation] [--json]
+  opensig serve        [--addr :8080] [--tsa http://...] [--ca roots.pem] [--live-revocation]
 `)
 }
 
@@ -173,6 +177,64 @@ func runSign(args []string) error {
 		return err
 	}
 	fmt.Printf("Signed %s -> %s (%s, %d bytes)\n", *inPath, *outPath, level, len(signed))
+	return nil
+}
+
+func runSignKeyless(args []string) error {
+	fs := flag.NewFlagSet("sign-keyless", flag.ExitOnError)
+	inPath := fs.String("in", "", "Input PDF path (required)")
+	outPath := fs.String("out", "", "Output signed PDF path (required)")
+	oidcToken := fs.String("oidc-token", os.Getenv("OPENSIG_OIDC_TOKEN"), "OIDC identity JWT (or set OPENSIG_OIDC_TOKEN)")
+	fulcioURL := fs.String("fulcio", fulcio.DefaultFulcioURL, "Sigstore Fulcio v2 URL")
+	tsaURL := fs.String("tsa", os.Getenv("OPENSIG_TSA_URL"), "RFC 3161 TSA URL (recommended for PAdES-B-T)")
+	reason := fs.String("reason", "Keyless Sigstore Signature", "Signing reason")
+	location := fs.String("location", "", "Signing location")
+	visible := fs.Bool("visible", false, "Render a visible signature stamp")
+	page := fs.Int("page", 1, "Page number for visible stamp (1-based)")
+	x := fs.Float64("x", 36, "Stamp lower-left X coordinate (points)")
+	y := fs.Float64("y", 36, "Stamp lower-left Y coordinate (points)")
+	width := fs.Float64("width", 220, "Stamp width (points)")
+	height := fs.Float64("height", 75, "Stamp height (points)")
+	_ = fs.Parse(args)
+
+	if *inPath == "" || *outPath == "" {
+		return fmt.Errorf("--in and --out are required")
+	}
+	if *oidcToken == "" {
+		return fmt.Errorf("--oidc-token (or OPENSIG_OIDC_TOKEN) is required")
+	}
+	pdfBytes, err := os.ReadFile(*inPath)
+	if err != nil {
+		return err
+	}
+
+	var tsaCfg *pades.TSAConfig
+	if *tsaURL != "" {
+		tsaCfg = &pades.TSAConfig{URL: *tsaURL}
+	}
+	var vis *pades.VisibleOptions
+	if *visible {
+		vis = &pades.VisibleOptions{Page: *page, X: *x, Y: *y, Width: *width, Height: *height}
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	signed, err := fulcio.SignKeyless(ctx, pdfBytes, fulcio.KeylessOptions{
+		FulcioURL: *fulcioURL,
+		OIDCToken: *oidcToken,
+		TSA:       tsaCfg,
+		Reason:    *reason,
+		Location:  *location,
+		Visible:   vis,
+	})
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(*outPath, signed, 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("Keyless-signed %s -> %s (%d bytes via %s)\n", *inPath, *outPath, len(signed), *fulcioURL)
 	return nil
 }
 

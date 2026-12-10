@@ -35,7 +35,9 @@
 - **Crypto:** RSA (PKCS#1 v1.5 & **RSA-PSS**) and ECDSA (P-256 / P-384) using Go stdlib.
 - **Visible & Invisible Stamps:** Text and optional PNG (alpha) or JPEG images on any page.
 - **2-Step External Signing:** `/v1/prepare` → sign hash in KMS/HSM/smart card → `/v1/complete`.
-- **Security:** PDF Shadow Attack detection, SSRF-blocking HTTP client, and compile-time demo isolation (`-tags demo`).
+- **Keyless Signing (Sigstore Fulcio):** `opensig sign-keyless` mints an ephemeral X.509 cert via OIDC (GitHub/Google) and timestamps it with RFC 3161.
+- **Zero-Server WebAssembly:** `cmd/opensig-wasm` + [web/wasm/index.html](web/wasm/index.html) sign and validate PDFs 100% offline in the browser.
+- **Security & Interop:** PDF Shadow Attack detection, SSRF guard, native Go fuzzing, TLA+ (`everystate`), and cross-validator CI (`pdfsig` + `pyHanko`).
 
 ---
 

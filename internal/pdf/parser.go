@@ -210,10 +210,11 @@ func (d *Document) parseClassicXRef(pos int) (map[string]string, error) {
 		}
 		// Read subsection header: startObj count (zero-alloc)
 		lineEnd := nextLineEnd(data, pos)
-		startObj, count, ok := parseTwoInts(data[pos:lineEnd])
+		headerLine := data[pos:lineEnd]
+		startObj, count, ok := parseTwoInts(headerLine)
 		pos = skipLineBreak(data, lineEnd)
-		if !ok {
-			return nil, fmt.Errorf("invalid xref subsection header: %q", string(data[pos:lineEnd]))
+		if !ok || count > 1_000_000 {
+			return nil, fmt.Errorf("invalid xref subsection header: %q", string(headerLine))
 		}
 		if needed := startObj + count; needed > len(d.Objects) && needed <= 10_000_000 {
 			grown := make([]XRefEntry, needed)

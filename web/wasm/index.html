@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>opensig WASM — 100% Client-Side Offline PAdES</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#121826; --border:#263147; --fg:#e6edf7; --muted:#8b9bb4; --accent:#2563eb; --ok:#22c55e; --err:#ef4444; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Inter",sans-serif; background:var(--bg); color:var(--fg); }
+    .wrap { max-width:960px; margin:0 auto; padding:24px 20px 60px; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; border-bottom:1px solid var(--border); padding-bottom:16px; margin-bottom:20px; }
+    .badge { padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:rgba(34,197,94,0.14); color:#86efac; border:1px solid rgba(34,197,94,0.35); }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+    @media (max-width:760px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:18px; }
+    h1 { margin:0; font-size:20px; }
+    h2 { margin:0 0 12px; font-size:15px; }
+    label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+    input, button { width:100%; padding:8px 10px; border-radius:7px; font-size:13px; }
+    input { background:var(--bg); color:var(--fg); border:1px solid var(--border); }
+    button { margin-top:12px; border:0; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; }
+    button.sec { background:#1e293b; border:1px solid var(--border); }
+    pre { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px; font-size:11.5px; max-height:360px; overflow:auto; }
+    .status { font-size:12.5px; margin-top:8px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>opensig WASM</h1>
+        <div style="font-size:12.5px; color:var(--muted);">100% Client-Side Offline PAdES Signing &amp; Validation</div>
+      </div>
+      <span id="wasmBadge" class="badge">Loading opensig.wasm...</span>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Sign PDF Locally (Zero Server)</h2>
+        <label>PDF Document *</label>
+        <input type="file" id="pdfIn" accept="application/pdf">
+        <label>PKCS#12 Keystore (.p12) — or leave empty to generate an ephemeral in-browser cert</label>
+        <input type="file" id="p12In" accept=".p12,.pfx">
+        <label>PKCS#12 Password</label>
+        <input type="password" id="p12Pass" placeholder="Optional">
+        <label>Signer Name / Reason</label>
+        <input type="text" id="reasonIn" value="Signed locally in WebAssembly">
+        <button id="signBtn" disabled>Sign PDF in Browser</button>
+        <div id="signMsg" class="status"></div>
+      </div>
+
+      <div class="card">
+        <h2>Validate PDF Locally (Offline)</h2>
+        <label>Signed PDF Document</label>
+        <input type="file" id="valPdfIn" accept="application/pdf">
+        <label>Optional Trusted Root CA (.pem)</label>
+        <input type="file" id="valCaIn" accept=".pem,.crt">
+        <button id="valBtn" class="sec" disabled>Validate in Browser</button>
+        <pre id="valOut" style="display:none"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script src="wasm_exec.js"></script>
+  <script>
+    let lastCertPEM = '';
+    const go = new Go();
+    WebAssembly.instantiateStreaming(fetch('opensig.wasm'), go.importObject).then((res) => {
+      go.run(res.instance);
+      document.getElementById('wasmBadge').textContent = 'Zero Server • Offline WASM Ready';
+      document.getElementById('signBtn').disabled = false;
+      document.getElementById('valBtn').disabled = false;
+    }).catch((err) => {
+      document.getElementById('wasmBadge').textContent = 'Failed to load WASM: ' + err;
+    });
+
+    document.getElementById('signBtn').addEventListener('click', async () => {
+      const msg = document.getElementById('signMsg');
+      const pdfFile = document.getElementById('pdfIn').files[0];
+      if (!pdfFile) { msg.textContent = 'Select a PDF first.'; return; }
+      const pdfBytes = new Uint8Array(await pdfFile.arrayBuffer());
+      const opts = { visible: true, page: 1, x: 40, y: 40, width: 240, height: 80, reason: document.getElementById('reasonIn').value };
+
+      const p12File = document.getElementById('p12In').files[0];
+      if (p12File) {
+        opts.p12 = new Uint8Array(await p12File.arrayBuffer());
+        opts.password = document.getElementById('p12Pass').value;
+      } else {
+        const gen = opensig.generateDemoCert('WASM Local User');
+        if (gen.error) { msg.textContent = 'Error: ' + gen.error; return; }
+        opts.certPEM = gen.certPEM;
+        opts.keyPEM = gen.keyPEM;
+        lastCertPEM = gen.certPEM;
+      }
+
+      const t0 = performance.now();
+      const out = opensig.sign(pdfBytes, opts);
+      const dt = (performance.now() - t0).toFixed(1);
+      if (out.error) { msg.textContent = 'Error: ' + out.error; return; }
+
+      const blob = new Blob([out.pdf], { type: 'application/pdf' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'signed-wasm.pdf';
+      a.click();
+      msg.textContent = `Signed in ${dt} ms completely offline (${out.pdf.byteLength} bytes).`;
+
+      const rep = opensig.validate(out.pdf, lastCertPEM ? { caPEM: lastCertPEM } : {});
+      const pre = document.getElementById('valOut');
+      pre.style.display = 'block';
+      pre.textContent = JSON.stringify(rep, null, 2);
+    });
+
+    document.getElementById('valBtn').addEventListener('click', async () => {
+      const f = document.getElementById('valPdfIn').files[0];
+      if (!f) return;
+      const pdfBytes = new Uint8Array(await f.arrayBuffer());
+      const caFile = document.getElementById('valCaIn').files[0];
+      const caPEM = caFile ? await caFile.text() : lastCertPEM;
+      const rep = opensig.validate(pdfBytes, caPEM ? { caPEM } : {});
+      const pre = document.getElementById('valOut');
+      pre.style.display = 'block';
+      pre.textContent = JSON.stringify(rep, null, 2);
+    });
+  </script>
+</body>
+</html>
