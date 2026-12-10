@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 96" fill="none">
+  <rect x="1" y="1" width="318" height="94" rx="18" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+  <!-- Icon -->
+  <g transform="translate(22, 20) scale(0.4375)">
+    <rect width="128" height="128" rx="28" fill="#1d4ed8"/>
+    <path d="M24 84C35 46 46 42 52 70C58 94 69 48 77 63C83 73 91 58 104 69"
+          stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- Wordmark + Subtext -->
+  <text x="96" y="48" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="30" font-weight="700" letter-spacing="-0.6">opensig</text>
+  <text x="97" y="70" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="500">PAdES PDF Signing</text>
+</svg>

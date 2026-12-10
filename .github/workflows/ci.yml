@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    name: Go Vet, Race Tests & TLA+ Conformance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
+      - name: Install everystate (TLA+ model checker)
+        run: |
+          mkdir -p .tools/bin
+          curl -sL https://github.com/mattzcarey/everystate/releases/download/v0.4.7/everystate-linux-x64.tar.gz | tar -xz -C .tools/bin
+          ./.tools/bin/everystate --help
+
+      - name: Formal verification (TLA+ specs)
+        run: |
+          ./.tools/bin/everystate specs/PAdESLifecycle.tla
+          ./.tools/bin/everystate specs/SigningConcurrency.tla
+
+      - name: Production build vet & race tests
+        run: |
+          go vet ./...
+          go test -race -v ./...
+
+      - name: Demo build vet & race tests
+        run: |
+          go vet -tags demo ./...
+          go test -tags demo -race -v ./...
+
+  docker:
+    name: Docker Production Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production image (no demo code)
+        run: docker build -t opensig:ci .

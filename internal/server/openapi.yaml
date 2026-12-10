@@ -1,0 +1,234 @@
+openapi: 3.1.0
+info:
+  title: opensig PAdES API
+  version: 1.0.0
+  description: >
+    Pure-Go PAdES (PDF Advanced Electronic Signatures) signing, extension, and
+    validation service supporting PAdES-B-B, PAdES-B-T (RFC 3161), PAdES-B-LT
+    (/DSS + /VRI), visible signature stamps, and 2-step external KMS/HSM signing.
+paths:
+  /healthz:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service is healthy
+  /openapi.yaml:
+    get:
+      summary: OpenAPI 3.1 specification
+      responses:
+        "200":
+          description: OpenAPI YAML document
+  /v1/sign:
+    post:
+      summary: Sign a PDF document (PAdES-B-B, B-T, or B-LT)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Input PDF file
+                p12:
+                  type: string
+                  format: binary
+                  description: PKCS#12 (.p12/.pfx) keystore
+                password:
+                  type: string
+                  description: Password for PKCS#12 keystore
+                cert:
+                  type: string
+                  format: binary
+                  description: PEM certificate chain (alternative to p12)
+                key:
+                  type: string
+                  format: binary
+                  description: PEM private key (alternative to p12)
+                level:
+                  type: string
+                  enum: [b, t, lt, PAdES-B-B, PAdES-B-T, PAdES-B-LT]
+                  default: PAdES-B-B
+                tsa_url:
+                  type: string
+                  description: RFC 3161 TSA URL (required for B-T and B-LT)
+                name:
+                  type: string
+                reason:
+                  type: string
+                location:
+                  type: string
+                visible:
+                  type: boolean
+                  default: false
+                page:
+                  type: integer
+                  default: 1
+                x:
+                  type: number
+                  default: 36
+                y:
+                  type: number
+                  default: 36
+                width:
+                  type: number
+                  default: 200
+                height:
+                  type: number
+                  default: 70
+                custom_text:
+                  type: string
+                image:
+                  type: string
+                  format: binary
+                  description: Optional PNG or JPEG stamp image
+      responses:
+        "200":
+          description: Signed PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+  /v1/prepare:
+    post:
+      summary: Step 1 of 2-step external signing (KMS / HSM / Smart Card)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, cert]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                cert:
+                  type: string
+                  format: binary
+                  description: Signer PEM certificate (+ optional intermediates)
+                reason:
+                  type: string
+                location:
+                  type: string
+                visible:
+                  type: boolean
+                page:
+                  type: integer
+                x:
+                  type: number
+                y:
+                  type: number
+                width:
+                  type: number
+                height:
+                  type: number
+                image:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Digest to sign externally
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id:
+                    type: string
+                  digest_base64:
+                    type: string
+                  hash_algorithm:
+                    type: string
+                  expires_at:
+                    type: string
+                    format: date-time
+  /v1/complete:
+    post:
+      summary: Step 2 of 2-step external signing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [session_id, signature_base64]
+              properties:
+                session_id:
+                  type: string
+                signature_base64:
+                  type: string
+                level:
+                  type: string
+                  enum: [b, t, lt, PAdES-B-B, PAdES-B-T, PAdES-B-LT]
+                tsa_url:
+                  type: string
+      responses:
+        "200":
+          description: Signed PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+  /v1/extend:
+    post:
+      summary: Extend a signed PDF to PAdES-B-LT (/DSS + /VRI)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                extra_certs:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Extended PAdES-B-LT PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+  /v1/validate:
+    post:
+      summary: Validate all PAdES signatures in a PDF
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                ca:
+                  type: string
+                  format: binary
+                  description: Optional PEM root CA trust bundle
+                check_revocation:
+                  type: boolean
+                  default: true
+                allow_live_revocation:
+                  type: boolean
+                  default: false
+      responses:
+        "200":
+          description: Detailed PAdES validation report
+          content:
+            application/json:
+              schema:
+                type: object

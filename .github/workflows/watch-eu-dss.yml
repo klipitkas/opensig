@@ -1,0 +1,81 @@
+name: Watch EU DSS (esig/dss) Releases
+
+on:
+  schedule:
+    # Runs daily at 08:00 UTC
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check-dss:
+    name: Check latest esig/dss release for PAdES changes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check latest esig/dss release and open issue if new
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          RELEASE_JSON=$(curl -fsSL "https://api.github.com/repos/esig/dss/releases/latest")
+          TAG=$(echo "$RELEASE_JSON" | jq -r '.tag_name')
+          NAME=$(echo "$RELEASE_JSON" | jq -r '.name // .tag_name')
+          URL=$(echo "$RELEASE_JSON" | jq -r '.html_url')
+          PUBLISHED=$(echo "$RELEASE_JSON" | jq -r '.published_at')
+          BODY=$(echo "$RELEASE_JSON" | jq -r '.body // ""')
+
+          echo "Latest esig/dss release: $TAG ($PUBLISHED)"
+
+          # Ensure label exists
+          gh label create "eu-dss-upstream" \
+            --repo "$REPO" \
+            --color "1d76db" \
+            --description "Upstream EU esig/dss release tracking" \
+            --force
+
+          # Skip if an issue for this release tag already exists
+          EXISTING=$(gh issue list \
+            --repo "$REPO" \
+            --state all \
+            --label "eu-dss-upstream" \
+            --search "\"$TAG\" in:title" \
+            --json number \
+            --jq 'length')
+
+          if [ "$EXISTING" -gt 0 ]; then
+            echo "Issue already exists for esig/dss $TAG — nothing to notify."
+            exit 0
+          fi
+
+          # Filter release notes for PAdES / PDF / security-relevant lines
+          PADES_NOTES=$(echo "$BODY" | grep -iE 'pades|pdf|dss|vri|tsa|timestamp|ocsp|crl|byterange|shadow|cve|security|cades|signing-certificate' || true)
+          if [ -z "$PADES_NOTES" ]; then
+            PADES_NOTES="_No explicit PAdES keywords matched in the summary; review full release notes at the link above._"
+          fi
+
+          ISSUE_BODY=$(printf '%s\n' \
+            "A new upstream release of **EU Digital Signature Services (\`esig/dss\`)** was published." \
+            "" \
+            "- **Tag:** \`${TAG}\`" \
+            "- **Published:** ${PUBLISHED}" \
+            "- **Release Notes:** ${URL}" \
+            "" \
+            "### PAdES / PDF / Security Highlights" \
+            "${PADES_NOTES}" \
+            "" \
+            "### Review Checklist for \`opensig\`" \
+            "- [ ] Check \`dss-pades\` changelog for ETSI / eIDAS 2.0 compliance changes" \
+            "- [ ] Check for PDF Shadow Attack / ByteRange / incremental update fixes" \
+            "- [ ] Check if new PAdES test vectors should be ported to \`pkg/pades/pades_test.go\`")
+
+          gh issue create \
+            --repo "$REPO" \
+            --title "Upstream EU DSS release: $NAME ($TAG)" \
+            --label "eu-dss-upstream" \
+            --body "$ISSUE_BODY"
+
+          echo "Opened notification issue for esig/dss $TAG."

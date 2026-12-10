@@ -1,0 +1,8 @@
+.tools/
+/opensig
+/esig
+*.p12
+*.pdf
+*.test
+*.prof
+coverage.out

@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>opensig — PAdES Studio &amp; Demo</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #1a2234;
+      --border: #263147;
+      --fg: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #22c55e;
+      --ok-bg: rgba(34, 197, 94, 0.12);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --err: #ef4444;
+      --err-bg: rgba(239, 68, 68, 0.12);
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 60px; }
+
+    /* Header */
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 16px; flex-wrap: wrap; padding-bottom: 18px;
+      border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 9px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff;
+    }
+    h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 12.5px; }
+    .nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .nav a {
+      color: var(--muted); text-decoration: none; font-size: 12.5px;
+      padding: 6px 11px; border: 1px solid var(--border); border-radius: 7px;
+      transition: all 0.15s;
+    }
+    .nav a:hover { color: var(--fg); border-color: var(--accent); }
+
+    /* Quick Demo Banner */
+    .banner {
+      background: linear-gradient(135deg, rgba(59,130,246,0.14), rgba(37,99,235,0.04));
+      border: 1px solid rgba(59,130,246,0.35);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 22px;
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 16px; flex-wrap: wrap;
+    }
+    .banner-text h2 { margin: 0 0 3px; font-size: 15px; }
+    .banner-text p { margin: 0; font-size: 13px; color: var(--muted); }
+    .banner-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 15px; border-radius: 7px; border: 1px solid transparent;
+      font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface-2); color: var(--fg); border-color: var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); }
+    .btn-danger { background: var(--err-bg); color: #fca5a5; border-color: rgba(239,68,68,0.35); }
+    .btn-danger:hover { background: rgba(239,68,68,0.22); }
+    .btn-sm { padding: 6px 11px; font-size: 12px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-block { width: 100%; margin-top: 14px; }
+
+    /* Main Grid */
+    .grid { display: grid; grid-template-columns: 440px 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .card-body { padding: 18px 20px; }
+
+    /* Tabs */
+    .tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+    .tab {
+      flex: 1; padding: 11px 8px; text-align: center; font-size: 13px; font-weight: 600;
+      color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .tab:hover { color: var(--fg); }
+    .tab.active { color: var(--fg); border-bottom-color: var(--accent); background: var(--surface); }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    /* Forms */
+    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; font-weight: 500; }
+    input[type=text], input[type=password], input[type=number], select, input[type=file] {
+      width: 100%; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--fg); font-size: 13px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+    .pill-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+    .pill {
+      padding: 8px 6px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--muted); font-size: 12.5px; font-weight: 600;
+      text-align: center; cursor: pointer; transition: all 0.15s;
+    }
+    .pill small { display: block; font-weight: 400; font-size: 10.5px; opacity: 0.8; }
+    .pill.active { border-color: var(--accent); background: rgba(59,130,246,0.14); color: #fff; }
+
+    .toggle-box {
+      display: flex; align-items: center; gap: 9px; margin-top: 12px;
+      padding: 10px 12px; border-radius: 7px; background: var(--surface-2);
+      border: 1px solid var(--border); font-size: 13px; cursor: pointer;
+    }
+    .toggle-box input { width: auto; accent-color: var(--accent); }
+
+    .custom-uploads { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--border); }
+    .hidden { display: none !important; }
+
+    /* Right Inspector */
+    .inspector-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .inspector-head h3 { margin: 0; font-size: 14px; }
+    .pdf-frame-wrap {
+      background: #1f2937; height: 460px; display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .pdf-frame-wrap iframe { width: 100%; height: 100%; border: 0; }
+    .pdf-placeholder { text-align: center; color: var(--muted); padding: 24px; }
+    .pdf-placeholder p { margin: 8px 0 0; font-size: 13px; }
+
+    /* Validation Report UI */
+    .report-box { padding: 18px 20px; border-top: 1px solid var(--border); }
+    .verdict {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      flex-wrap: wrap; padding: 12px 16px; border-radius: 8px; margin-bottom: 14px;
+    }
+    .verdict.valid { background: var(--ok-bg); border: 1px solid rgba(34,197,94,0.35); color: #86efac; }
+    .verdict.invalid { background: var(--err-bg); border: 1px solid rgba(239,68,68,0.35); color: #fca5a5; }
+    .verdict-title { font-weight: 700; font-size: 15px; }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em;
+    }
+    .badge-ok { background: var(--ok-bg); color: #86efac; border: 1px solid rgba(34,197,94,0.3); }
+    .badge-err { background: var(--err-bg); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+    .badge-blue { background: rgba(59,130,246,0.16); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
+    .badge-warn { background: var(--warn-bg); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
+
+    .sig-card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .sig-card-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+    .chk {
+      padding: 7px 10px; border-radius: 6px; background: var(--surface);
+      border: 1px solid var(--border); font-size: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .sig-meta { margin-top: 10px; font-size: 12px; color: var(--muted); display: grid; gap: 3px; }
+    .sig-errors { margin-top: 10px; padding: 8px 10px; border-radius: 6px; background: var(--err-bg); color: #fca5a5; font-size: 12px; }
+
+    details { margin-top: 12px; }
+    summary { cursor: pointer; font-size: 12.5px; color: var(--muted); user-select: none; }
+    pre {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
+      padding: 12px; overflow: auto; font-size: 11.5px; max-height: 300px; margin: 8px 0 0;
+      color: #cbd5e1;
+    }
+    .toast { font-size: 12.5px; margin-top: 10px; min-height: 18px; }
+    .toast.ok { color: #86efac; }
+    .toast.err { color: #fca5a5; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <svg width="38" height="38" viewBox="0 0 128 128" fill="none" aria-label="opensig logo">
+          <rect width="128" height="128" rx="28" fill="#1d4ed8"/>
+          <path d="M24 84C35 46 46 42 52 70C58 94 69 48 77 63C83 73 91 58 104 69" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <h1>opensig</h1>
+          <div class="sub">PAdES PDF Signing &amp; Validation</div>
+        </div>
+      </div>
+      <div class="nav">
+        <a href="/v1/demo/sample.pdf" target="_blank">Sample PDF</a>
+        <a href="/v1/demo/signer.p12">Demo .p12 (pass: demo)</a>
+        <a href="/v1/demo/ca.pem">Demo Root CA</a>
+        <a href="/openapi.yaml" target="_blank">OpenAPI 3.1</a>
+        <a href="/healthz" target="_blank">Health</a>
+      </div>
+    </header>
+
+    <div class="banner">
+      <div class="banner-text">
+        <h2>Try it immediately — no certificate or PDF required</h2>
+        <p>Uses the built-in Demo Contract PDF, Demo PKCS#12 signer, local RFC 3161 TSA, and local OCSP responder for full PAdES-B-LT.</p>
+      </div>
+      <div class="banner-actions">
+        <button id="quickDemoBtn" class="btn btn-primary" type="button">1-Click Demo: Sign &amp; Validate (PAdES-B-LT)</button>
+        <button id="loadUnsignedBtn" class="btn btn-secondary" type="button">Preview Sample PDF</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- Left Controls -->
+      <div class="card">
+        <div class="tabs">
+          <button class="tab active" data-tab="sign">Sign</button>
+          <button class="tab" data-tab="validate">Validate</button>
+          <button class="tab" data-tab="extend">Extend</button>
+          <button class="tab" data-tab="api">API / curl</button>
+        </div>
+
+        <div class="card-body">
+          <!-- SIGN PANE -->
+          <form id="signForm" class="pane active" data-pane="sign">
+            <label class="toggle-box">
+              <input type="checkbox" id="useDemoKit" checked>
+              <span><strong>Use Built-in Demo PDF &amp; Demo Certificate</strong></span>
+            </label>
+
+            <div id="customSignUploads" class="custom-uploads hidden">
+              <label>PDF Document *</label>
+              <input type="file" name="file" accept="application/pdf">
+              <label>PKCS#12 Keystore (.p12 / .pfx)</label>
+              <input type="file" name="p12" accept=".p12,.pfx">
+              <label>PKCS#12 Password</label>
+              <input type="password" name="password" placeholder="Optional">
+              <div class="row">
+                <div><label>Or PEM Cert</label><input type="file" name="cert" accept=".pem,.crt,.cer"></div>
+                <div><label>Or PEM Key</label><input type="file" name="key" accept=".pem,.key"></div>
+              </div>
+            </div>
+
+            <label>PAdES Baseline Level</label>
+            <input type="hidden" name="level" id="levelInput" value="lt">
+            <div class="pill-group" id="levelPills">
+              <div class="pill" data-level="b">PAdES-B-B<small>Basic CMS</small></div>
+              <div class="pill" data-level="t">PAdES-B-T<small>+ Timestamp</small></div>
+              <div class="pill active" data-level="lt">PAdES-B-LT<small>+ /DSS OCSP</small></div>
+            </div>
+
+            <div id="tsaWrap">
+              <label>RFC 3161 TSA URL (defaults to local demo TSA)</label>
+              <input type="text" name="tsa_url" id="tsaUrlInput">
+            </div>
+
+            <div class="row">
+              <div><label>Reason</label><input type="text" name="reason" value="Approved & Executed"></div>
+              <div><label>Location</label><input type="text" name="location" value="Athens, EU"></div>
+            </div>
+
+            <label class="toggle-box">
+              <input type="checkbox" name="visible" id="visibleCheck" value="true" checked>
+              <span>Render visible signature stamp on PDF</span>
+            </label>
+
+            <div id="visibleOpts">
+              <div class="row4">
+                <div><label>Page</label><input type="number" name="page" value="1" min="1"></div>
+                <div><label>X (pt)</label><input type="number" name="x" value="50"></div>
+                <div><label>Y (pt)</label><input type="number" name="y" value="95"></div>
+                <div><label>Width</label><input type="number" name="width" value="250"></div>
+              </div>
+              <div class="row">
+                <div><label>Height (pt)</label><input type="number" name="height" value="90"></div>
+                <div><label>Stamp Image (PNG/JPG)</label><input type="file" name="image" accept="image/png,image/jpeg"></div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="signSubmitBtn">Sign PDF &amp; Validate</button>
+            <div id="signToast" class="toast"></div>
+          </form>
+
+          <!-- VALIDATE PANE -->
+          <form id="valForm" class="pane" data-pane="validate">
+            <label>Signed PDF Document</label>
+            <input type="file" name="file" id="valFileInput" accept="application/pdf">
+            <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">Leave empty to validate the currently previewed PDF.</div>
+
+            <label class="toggle-box">
+              <input type="checkbox" id="trustDemoCA" checked>
+              <span>Trust Built-in Demo Root CA</span>
+            </label>
+
+            <label>Or Custom Root CA Bundle (.pem)</label>
+            <input type="file" name="ca" id="valCAInput" accept=".pem,.crt,.cer">
+
+            <label class="toggle-box">
+              <input type="checkbox" name="check_revocation" value="true" checked>
+              <span>Check revocation (/DSS OCSP &amp; CRL)</span>
+            </label>
+            <label class="toggle-box">
+              <input type="checkbox" name="allow_live_revocation" value="true">
+              <span>Allow live network OCSP/CRL fallback</span>
+            </label>
+
+            <button type="submit" class="btn btn-primary btn-block">Validate PDF</button>
+            <div id="valToast" class="toast"></div>
+          </form>
+
+          <!-- EXTEND PANE -->
+          <form id="extendForm" class="pane" data-pane="extend">
+            <p style="font-size:13px; color:var(--muted); margin-top:0;">
+              Upgrades an already-signed PAdES-B-B or PAdES-B-T PDF to <strong>PAdES-B-LT</strong> by appending a <code>/DSS</code> + <code>/VRI</code> incremental update without altering earlier signed bytes.
+            </p>
+            <label>Signed PDF Document</label>
+            <input type="file" name="file" id="extFileInput" accept="application/pdf">
+            <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">Leave empty to extend the currently previewed PDF.</div>
+
+            <button type="submit" class="btn btn-primary btn-block">Extend to PAdES-B-LT</button>
+            <div id="extToast" class="toast"></div>
+          </form>
+
+          <!-- API / CURL PANE -->
+          <div class="pane" data-pane="api">
+            <p style="font-size:13px; color:var(--muted); margin-top:0;">
+              Every action in this UI calls the same REST API. Copy-paste to test from your terminal:
+            </p>
+            <label>1. Download demo files</label>
+            <pre id="curlDownload"></pre>
+            <label>2. Sign (PAdES-B-LT with visible stamp)</label>
+            <pre id="curlSign"></pre>
+            <label>3. Validate</label>
+            <pre id="curlValidate"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Live Preview & Validation Inspector -->
+      <div class="card">
+        <div class="inspector-head">
+          <h3 id="previewTitle">Document Preview</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="cosignBtn" class="btn btn-secondary btn-sm hidden" type="button">+ Add 2nd Signature</button>
+            <button id="tamperBtn" class="btn btn-danger btn-sm hidden" type="button">Tamper 1 Byte (Test Attack)</button>
+            <button id="downloadBtn" class="btn btn-primary btn-sm hidden" type="button">Download PDF</button>
+          </div>
+        </div>
+
+        <div class="pdf-frame-wrap" id="pdfWrap">
+          <div class="pdf-placeholder">
+            <div style="font-size:32px; opacity:0.6;">&#128196;</div>
+            <p>Click <strong>1-Click Demo: Sign &amp; Validate</strong> above to sign the sample contract and inspect the result live.</p>
+          </div>
+        </div>
+
+        <div id="reportBox" class="report-box hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const origin = window.location.origin;
+    const demoTSA = origin + '/v1/demo/tsa';
+    document.getElementById('tsaUrlInput').value = demoTSA;
+
+    // Hide demo-only controls automatically if server is running in prod mode
+    fetch('/v1/config').then(r => r.json()).then(cfg => {
+      if (!cfg.demo_enabled) {
+        document.querySelector('.banner')?.classList.add('hidden');
+        document.querySelectorAll('.nav a[href^="/v1/demo/"]').forEach(a => a.classList.add('hidden'));
+        const useDemo = document.getElementById('useDemoKit');
+        useDemo.checked = false;
+        useDemo.closest('label')?.classList.add('hidden');
+        document.getElementById('customSignUploads').classList.remove('hidden');
+        document.getElementById('trustDemoCA').checked = false;
+        document.getElementById('trustDemoCA').closest('label')?.classList.add('hidden');
+        document.getElementById('tsaUrlInput').value = '';
+      }
+    }).catch(() => {});
+
+    // Populate curl examples
+    document.getElementById('curlDownload').textContent =
+      `curl -sO ${origin}/v1/demo/sample.pdf\n` +
+      `curl -sO ${origin}/v1/demo/signer.p12\n` +
+      `curl -sO ${origin}/v1/demo/ca.pem`;
+    document.getElementById('curlSign').textContent =
+      `curl -X POST ${origin}/v1/sign \\\n` +
+      `  -F file=@sample.pdf -F p12=@signer.p12 -F password=demo \\\n` +
+      `  -F level=lt -F tsa_url=${demoTSA} \\\n` +
+      `  -F visible=true -F x=50 -F y=95 -F width=250 -F height=90 \\\n` +
+      `  -F reason="Approved" -F location="Athens" \\\n` +
+      `  -o signed.pdf`;
+    document.getElementById('curlValidate').textContent =
+      `curl -X POST ${origin}/v1/validate \\\n` +
+      `  -F file=@signed.pdf -F ca=@ca.pem | jq`;
+
+    let currentPDFBytes = null;
+    let currentPDFName = 'signed.pdf';
+    let currentBlobURL = null;
+    let demoCache = {};
+
+    async function fetchDemoAsset(path) {
+      if (!demoCache[path]) {
+        const res = await fetch(path);
+        if (!res.ok) throw new Error('Failed to load ' + path);
+        demoCache[path] = await res.arrayBuffer();
+      }
+      return demoCache[path];
+    }
+
+    function showPDF(bytes, title, name, isSigned) {
+      currentPDFBytes = new Uint8Array(bytes);
+      currentPDFName = name;
+      if (currentBlobURL) URL.revokeObjectURL(currentBlobURL);
+      const blob = new Blob([currentPDFBytes], { type: 'application/pdf' });
+      currentBlobURL = URL.createObjectURL(blob);
+
+      document.getElementById('previewTitle').textContent = `${title} (${(currentPDFBytes.length / 1024).toFixed(1)} KB)`;
+      document.getElementById('pdfWrap').innerHTML = `<iframe src="${currentBlobURL}#view=FitH"></iframe>`;
+      document.getElementById('downloadBtn').classList.remove('hidden');
+      document.getElementById('tamperBtn').classList.toggle('hidden', !isSigned);
+      document.getElementById('cosignBtn').classList.toggle('hidden', !isSigned);
+    }
+
+    // Tabs
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelector(`.pane[data-pane="${btn.dataset.tab}"]`).classList.add('active');
+      });
+    });
+
+    // Level pills
+    document.querySelectorAll('#levelPills .pill').forEach(p => {
+      p.addEventListener('click', () => {
+        document.querySelectorAll('#levelPills .pill').forEach(x => x.classList.remove('active'));
+        p.classList.add('active');
+        document.getElementById('levelInput').value = p.dataset.level;
+        document.getElementById('tsaWrap').classList.toggle('hidden', p.dataset.level === 'b');
+      });
+    });
+
+    // Toggle demo vs custom uploads
+    document.getElementById('useDemoKit').addEventListener('change', (e) => {
+      document.getElementById('customSignUploads').classList.toggle('hidden', e.target.checked);
+    });
+    document.getElementById('visibleCheck').addEventListener('change', (e) => {
+      document.getElementById('visibleOpts').classList.toggle('hidden', !e.target.checked);
+    });
+
+    async function validateBytes(pdfUint8, useDemoCA = true, customCAFile = null, checkRev = true, allowLive = false) {
+      const fd = new FormData();
+      fd.append('file', new Blob([pdfUint8], { type: 'application/pdf' }), 'doc.pdf');
+      if (customCAFile) {
+        fd.append('ca', customCAFile);
+      } else if (useDemoCA) {
+        const ca = await fetchDemoAsset('/v1/demo/ca.pem');
+        fd.append('ca', new Blob([ca], { type: 'application/x-pem-file' }), 'ca.pem');
+      }
+      fd.append('check_revocation', checkRev ? 'true' : 'false');
+      fd.append('allow_live_revocation', allowLive ? 'true' : 'false');
+
+      const res = await fetch('/v1/validate', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || res.statusText);
+      renderReport(data);
+      return data;
+    }
+
+    function chkHTML(label, ok, text) {
+      const cls = ok ? 'badge-ok' : 'badge-err';
+      return `<div class="chk"><span>${label}</span><span class="badge ${cls}">${text}</span></div>`;
+    }
+
+    function renderReport(r) {
+      const box = document.getElementById('reportBox');
+      box.classList.remove('hidden');
+
+      let html = `
+        <div class="verdict ${r.valid ? 'valid' : 'invalid'}">
+          <div class="verdict-title">${r.valid ? '&#10003; DOCUMENT VALID' : '&#10007; DOCUMENT INVALID'}</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span class="badge badge-blue">${r.signature_count} Signature(s)</span>
+            ${r.has_dss ? `<span class="badge badge-ok">/DSS: ${r.dss_cert_count} certs, ${r.dss_ocsp_count} OCSP, ${r.dss_crl_count} CRL</span>` : `<span class="badge badge-warn">No /DSS</span>`}
+          </div>
+        </div>`;
+
+      for (const s of (r.signatures || [])) {
+        const revStatus = s.revocation ? `${s.revocation.status} (${s.revocation.source})` : 'not checked';
+        const revOK = s.revocation && s.revocation.status === 'good';
+        const tsOK = s.timestamp && s.timestamp.valid;
+        html += `
+          <div class="sig-card">
+            <div class="sig-card-head">
+              <strong>${s.field_name || 'Signature'}</strong>
+              <div style="display:flex; gap:6px;">
+                <span class="badge badge-blue">${s.detected_level}</span>
+                <span class="badge ${s.valid ? 'badge-ok' : 'badge-err'}">${s.valid ? 'VALID' : 'INVALID'}</span>
+              </div>
+            </div>
+            <div class="checks">
+              ${chkHTML('Integrity', s.digest_match, s.digest_match ? 'Intact' : 'Tampered')}
+              ${chkHTML('Crypto Sig', s.signature_valid, s.signature_valid ? 'Valid' : 'Invalid')}
+              ${chkHTML('PAdES ESSv2', s.pades_compliant, s.pades_compliant ? 'Compliant' : 'Missing')}
+              ${chkHTML('Chain Trust', s.chain_trusted, s.chain_trusted ? 'Trusted' : 'Untrusted')}
+              ${s.timestamp && s.timestamp.present ? chkHTML('RFC 3161 TSA', tsOK, tsOK ? 'Valid' : 'Invalid') : ''}
+              ${s.revocation ? chkHTML('Revocation', revOK, revStatus) : ''}
+            </div>
+            <div class="sig-meta">
+              ${s.signer ? `<div><strong>Signer:</strong> ${s.signer.subject} (Serial ${s.signer.serial_number})</div>` : ''}
+              ${s.timestamp && s.timestamp.present ? `<div><strong>Timestamp:</strong> ${s.timestamp.time}</div>` : ''}
+              ${s.reason ? `<div><strong>Reason:</strong> ${s.reason}${s.location ? ' &bull; <strong>Location:</strong> ' + s.location : ''}</div>` : ''}
+            </div>
+            ${s.errors && s.errors.length ? `<div class="sig-errors"><strong>Errors:</strong> ${s.errors.join(' | ')}</div>` : ''}
+          </div>`;
+      }
+
+      html += `
+        <details>
+          <summary>View raw JSON validation report</summary>
+          <pre>${JSON.stringify(r, null, 2)}</pre>
+        </details>`;
+      box.innerHTML = html;
+    }
+
+    async function runSign(formEl, overridePDFBytes = null, overrideX = null) {
+      const toast = document.getElementById('signToast');
+      toast.className = 'toast';
+      toast.textContent = 'Signing PDF...';
+      try {
+        const fd = new FormData(formEl);
+        if (!document.getElementById('visibleCheck').checked) fd.delete('visible');
+        if (overrideX !== null) fd.set('x', String(overrideX));
+
+        const useDemo = document.getElementById('useDemoKit').checked;
+        if (overridePDFBytes) {
+          fd.set('file', new Blob([overridePDFBytes], { type: 'application/pdf' }), 'cosign.pdf');
+        } else if (useDemo) {
+          const pdf = await fetchDemoAsset('/v1/demo/sample.pdf');
+          fd.set('file', new Blob([pdf], { type: 'application/pdf' }), 'demo-agreement.pdf');
+        }
+        if (useDemo) {
+          const p12 = await fetchDemoAsset('/v1/demo/signer.p12');
+          fd.set('p12', new Blob([p12], { type: 'application/x-pkcs12' }), 'demo-signer.p12');
+          fd.set('password', 'demo');
+        }
+
+        const res = await fetch('/v1/sign', { method: 'POST', body: fd });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: res.statusText }));
+          throw new Error(err.error || res.statusText);
+        }
+        const signedBuf = await res.arrayBuffer();
+        const lvl = fd.get('level').toUpperCase();
+        showPDF(signedBuf, `Signed PDF (PAdES-B-${lvl})`, `signed-${lvl.toLowerCase()}.pdf`, true);
+        await validateBytes(new Uint8Array(signedBuf), useDemo);
+        toast.className = 'toast ok';
+        toast.textContent = `Signed & validated successfully (${signedBuf.byteLength} bytes).`;
+      } catch (err) {
+        toast.className = 'toast err';
+        toast.textContent = 'Error: ' + err.message;
+      }
+    }
+
+    document.getElementById('signForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      runSign(e.target);
+    });
+
+    document.getElementById('quickDemoBtn').addEventListener('click', () => {
+      document.getElementById('useDemoKit').checked = true;
+      document.getElementById('customSignUploads').classList.add('hidden');
+      document.querySelector('.pill[data-level="lt"]').click();
+      document.getElementById('tsaUrlInput').value = demoTSA;
+      runSign(document.getElementById('signForm'));
+    });
+
+    document.getElementById('loadUnsignedBtn').addEventListener('click', async () => {
+      const pdf = await fetchDemoAsset('/v1/demo/sample.pdf');
+      showPDF(pdf, 'Unsigned Sample Agreement', 'demo-agreement.pdf', false);
+      document.getElementById('reportBox').classList.add('hidden');
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', () => {
+      if (!currentPDFBytes) return;
+      const a = document.createElement('a');
+      a.href = currentBlobURL;
+      a.download = currentPDFName;
+      a.click();
+    });
+
+    // Tamper 1 byte inside the PDF content to prove PAdES integrity protection!
+    document.getElementById('tamperBtn').addEventListener('click', async () => {
+      if (!currentPDFBytes) return;
+      const tampered = new Uint8Array(currentPDFBytes);
+      const needle = new TextEncoder().encode('ELECTRONIC SIGNATURE DEMO AGREEMENT');
+      let idx = -1;
+      for (let i = 0; i <= tampered.length - needle.length; i++) {
+        let match = true;
+        for (let j = 0; j < needle.length; j++) {
+          if (tampered[i + j] !== needle[j]) { match = false; break; }
+        }
+        if (match) { idx = i; break; }
+      }
+      if (idx >= 0) {
+        tampered[idx] = tampered[idx] === 69 ? 88 : 69; // E -> X
+      } else {
+        tampered[Math.min(32, tampered.length - 1)] ^= 0x01;
+      }
+      showPDF(tampered, 'TAMPERED PDF (1 Byte Mutated)', 'tampered.pdf', true);
+      await validateBytes(tampered, document.getElementById('trustDemoCA').checked);
+    });
+
+    // Co-sign: add a 2nd signature next to the 1st one
+    document.getElementById('cosignBtn').addEventListener('click', () => {
+      if (!currentPDFBytes) return;
+      runSign(document.getElementById('signForm'), currentPDFBytes, 315);
+    });
+
+    // Validate form
+    document.getElementById('valForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const toast = document.getElementById('valToast');
+      toast.className = 'toast';
+      toast.textContent = 'Validating...';
+      try {
+        const f = document.getElementById('valFileInput').files[0];
+        let bytes = currentPDFBytes;
+        if (f) {
+          bytes = new Uint8Array(await f.arrayBuffer());
+          showPDF(bytes, f.name, f.name, true);
+        }
+        if (!bytes) throw new Error('Upload a PDF or run the demo first');
+        const caFile = document.getElementById('valCAInput').files[0] || null;
+        const rep = await validateBytes(
+          bytes,
+          document.getElementById('trustDemoCA').checked,
+          caFile,
+          e.target.check_revocation.checked,
+          e.target.allow_live_revocation.checked
+        );
+        toast.className = 'toast ' + (rep.valid ? 'ok' : 'err');
+        toast.textContent = rep.valid ? 'Validation passed.' : 'Validation failed (see report).';
+      } catch (err) {
+        toast.className = 'toast err';
+        toast.textContent = 'Error: ' + err.message;
+      }
+    });
+
+    // Extend form
+    document.getElementById('extendForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const toast = document.getElementById('extToast');
+      toast.className = 'toast';
+      toast.textContent = 'Extending to PAdES-B-LT...';
+      try {
+        const f = document.getElementById('extFileInput').files[0];
+        let bytes = currentPDFBytes;
+        if (f) bytes = new Uint8Array(await f.arrayBuffer());
+        if (!bytes) throw new Error('Upload a signed PDF or sign one first');
+        const fd = new FormData();
+        fd.append('file', new Blob([bytes], { type: 'application/pdf' }), 'signed.pdf');
+        const res = await fetch('/v1/extend', { method: 'POST', body: fd });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: res.statusText }));
+          throw new Error(err.error || res.statusText);
+        }
+        const extBuf = await res.arrayBuffer();
+        showPDF(extBuf, 'Extended PDF (PAdES-B-LT)', 'extended-lt.pdf', true);
+        await validateBytes(new Uint8Array(extBuf), document.getElementById('trustDemoCA').checked);
+        toast.className = 'toast ok';
+        toast.textContent = 'Extended with /DSS + /VRI and validated.';
+      } catch (err) {
+        toast.className = 'toast err';
+        toast.textContent = 'Error: ' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
