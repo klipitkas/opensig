@@ -106,6 +106,6 @@ jobs:
 
           # 6. Cross-validate with pyHanko (strict PAdES / cryptographic + trust check)
           echo "=== pyHanko (RSA) ==="
-          pyhanko sign validate --trust ca.pem --pretty-print signed-rsa.pdf
+          pyhanko sign validate --trust ca.pem --trust-replace --pretty-print signed-rsa.pdf
           echo "=== pyHanko (ECDSA) ==="
-          pyhanko sign validate --trust ca.pem --pretty-print signed-ec.pdf
+          pyhanko sign validate --trust ca.pem --trust-replace --pretty-print signed-ec.pdf

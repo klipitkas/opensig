@@ -895,5 +895,5 @@ func formatRefArray(refs []int) string {
 
 func formatPDFDate(t time.Time) string {
 	utc := t.UTC()
-	return fmt.Sprintf("D:%sZ00'00'", utc.Format("20060102150405"))
+	return fmt.Sprintf("D:%sZ", utc.Format("20060102150405"))
 }

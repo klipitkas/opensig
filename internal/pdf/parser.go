@@ -906,6 +906,9 @@ func resolveRefList(d *Document, raw string) []int {
 // --- Low-level PDF token / dictionary / stream helpers ---
 
 func parseIndirectStreamAt(data []byte, pos int) (map[string]string, []byte, error) {
+	if pos < 0 || pos >= len(data) {
+		return nil, nil, fmt.Errorf("stream offset %d out of bounds", pos)
+	}
 	// Expect "<num> <gen> obj"
 	objIdx := bytes.Index(data[pos:min(len(data), pos+64)], []byte("obj"))
 	if objIdx < 0 {
@@ -1361,6 +1364,9 @@ func readBigEndianInt(b []byte, defaultVal int) int {
 }
 
 func skipWS(data []byte, pos int) int {
+	if pos < 0 {
+		pos = 0
+	}
 	for pos < len(data) && isWS(data[pos]) {
 		pos++
 	}
