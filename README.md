@@ -24,7 +24,10 @@
 
 <p align="center">
   <a href="https://opensig.servd.cc">
-    <img src="assets/demo-preview.png" width="880" alt="opensig PAdES Studio — live PAdES-B-LT signing and validation">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/demo-preview-dark.png">
+      <img src="assets/demo-preview.png" width="880" alt="opensig signing studio showing a signed design services agreement and a valid PAdES-B-LT report">
+    </picture>
   </a>
 </p>
 
