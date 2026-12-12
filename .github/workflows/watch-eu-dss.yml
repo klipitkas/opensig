@@ -51,8 +51,13 @@ jobs:
             exit 0
           fi
 
-          # Filter release notes for PAdES / PDF / security-relevant lines
-          PADES_NOTES=$(echo "$BODY" | grep -iE 'pades|pdf|dss|vri|tsa|timestamp|ocsp|crl|byterange|shadow|cve|security|cades|signing-certificate' || true)
+          # Match visible text, not tracker URLs or the DSS- prefix on every ticket.
+          # /DSS is the PDF dictionary. Plain "DSS" also names the upstream project.
+          PADES_NOTES=$(printf '%s\n' "$BODY" | jq -Rr '
+            gsub("<[^>]+>"; "") | gsub("\\]\\(https?://[^)]+\\)"; "]") | gsub("^\\s+|\\s+$"; "")
+            | select(test("pades|pdf|(?<![a-z0-9])/dss\\b|document security store|\\b(vri|tsa|ocsp|crls?|eidas)\\b|time[ -]?stamp|byte[ -]?range|incremental (update|revision)|shadow|cve-|security|cades|signing-certificate|319[ -]142"; "i"))
+            | "- " + .
+          ')
           if [ -z "$PADES_NOTES" ]; then
             PADES_NOTES="_No explicit PAdES keywords matched in the summary; review full release notes at the link above._"
           fi
