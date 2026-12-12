@@ -114,6 +114,7 @@ type ExtendOptions struct {
 
 // ValidateOptions configures PDF signature validation.
 type ValidateOptions struct {
+	TimestampRoots      *x509.CertPool // Optional timestamp-only trust pool. Defaults to TrustRoots.
 	TrustRoots          *x509.CertPool // Custom trusted root CAs (if nil, uses system roots)
 	CheckRevocation     bool           // Check OCSP/CRL in /DSS (and live if AllowLiveRevocation is true)
 	AllowLiveRevocation bool           // Allow network OCSP/CRL lookups if not present in /DSS

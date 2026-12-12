@@ -35,9 +35,9 @@ type VisibleAppearance struct {
 
 // AppearanceObjects holds the PDF object bodies needed for a visible signature.
 type AppearanceObjects struct {
-	FormObjNum  int
-	FormBody    []byte
-	ExtraObjs   []ExtraObject
+	FormObjNum int
+	FormBody   []byte
+	ExtraObjs  []ExtraObject
 }
 
 // ExtraObject is an additional indirect PDF object (e.g., image XObject or SMask).
@@ -63,115 +63,97 @@ func BuildAppearance(app VisibleAppearance, allocObj func() int) (*AppearanceObj
 	}
 
 	var xobjResources string
-	hasImage := false
+	var ratio float64
 	if len(app.ImageBytes) > 0 {
-		imgObjNum, extras, err := buildImageXObject(app.ImageBytes, allocObj)
+		imgObjNum, extras, aspect, err := buildImageXObject(app.ImageBytes, allocObj)
 		if err != nil {
 			return nil, fmt.Errorf("pdf: appearance image: %w", err)
 		}
 		res.ExtraObjs = append(res.ExtraObjs, extras...)
 		xobjResources = fmt.Sprintf(" /XObject << /Im1 %d 0 R >>", imgObjNum)
-		hasImage = true
+		ratio = aspect
 	}
 
-	// Build content stream
+	// Keep the seal and type proportional when callers resize the field.
 	var cs bytes.Buffer
-	// Light background + subtle border
-	cs.WriteString("q\n")
-	cs.WriteString("0.97 0.98 0.99 rg\n")
-	fmt.Fprintf(&cs, "0 0 %.2f %.2f re f\n", w, h)
-	cs.WriteString("0.20 0.35 0.58 RG 1 w\n")
-	fmt.Fprintf(&cs, "0.5 0.5 %.2f %.2f re S\n", w-1, h-1)
+	scale := min(w/250, h/90)
+	width, height := w/scale, h/scale
+	fmt.Fprintf(&cs, "q %.8f 0 0 %.8f 0 0 cm\n", scale, scale)
+	fmt.Fprintf(&cs, "0.95 0.97 1 rg 0 0 %.2f %.2f re f\n", width, height)
+	fmt.Fprintf(&cs, "0.67 0.77 0.96 RG 0.7 w 0.35 0.35 %.2f %.2f re S\n", width-.7, height-.7)
+	fmt.Fprintf(&cs, "0.13 0.32 0.83 rg 0 0 3 %.2f re f\n", height)
+	fmt.Fprintf(&cs, "1 0 0 1 0 %.2f cm\n", (height-90)/2)
 
-	textLeft := 8.0
-	if hasImage {
-		imgBoxW := w * 0.32
-		if imgBoxW > h-12 {
-			imgBoxW = h - 12
+	left := 71.0
+	if ratio > 0 {
+		// Preserve the original aspect ratio inside the image column.
+		box := min(width*.31, height-16)
+		iw, ih := box, box
+		if ratio > 1 {
+			ih /= ratio
+		} else {
+			iw *= ratio
 		}
-		if imgBoxW < 16 {
-			imgBoxW = 16
-		}
-		imgX := 6.0
-		imgY := (h - imgBoxW) / 2.0
-		cs.WriteString("q\n")
-		fmt.Fprintf(&cs, "%.2f 0 0 %.2f %.2f %.2f cm\n", imgBoxW, imgBoxW, imgX, imgY)
-		cs.WriteString("/Im1 Do\n")
-		cs.WriteString("Q\n")
-		textLeft = imgX + imgBoxW + 8.0
+		fmt.Fprintf(&cs, "q %.2f 0 0 %.2f %.2f %.2f cm /Im1 Do Q\n", iw, ih, 10+(box-iw)/2, 45-ih/2)
+		left = box + 18
+	} else {
+		// Engraved circular seal with a fountain pen nib. It indicates signing,
+		// not a validation verdict, which can change after the PDF is issued.
+		cs.WriteString("q 1 0 0 1 36 45 cm 0.13 0.32 0.83 RG 0.13 0.32 0.83 rg\n")
+		cs.WriteString("1 w 21 0 m 21 11.6 11.6 21 0 21 c -11.6 21 -21 11.6 -21 0 c -21 -11.6 -11.6 -21 0 -21 c 11.6 -21 21 -11.6 21 0 c f\n")
+		cs.WriteString("1.7 w 1 J [0 3.14] 0 d 24 0 m 24 13.25 13.25 24 0 24 c -13.25 24 -24 13.25 -24 0 c -24 -13.25 -13.25 -24 0 -24 c 13.25 -24 24 -13.25 24 0 c S\n")
+		cs.WriteString("[] 0 d 1 1 1 rg 0 14 m -9 0 l -5 -8 l 5 -8 l 9 0 l h f -5 -12 10 2 re f\n")
+		cs.WriteString("1.4 w 0 14 m 0 1 l S 0.13 0.32 0.83 rg -2 1 m -2 3.7 2 3.7 2 1 c 2 -1.7 -2 -1.7 -2 1 c f Q\n")
 	}
 
-	// Prepare text lines
-	var lines []struct {
-		text string
-		bold bool
+	const ink = "0.07 0.13 0.25"
+	const muted = "0.23 0.31 0.45"
+	line := func(y, size float64, font int, color, text string) {
+		// Fit long names and metadata without discarding the end of the line.
+		units := 0.0
+		for _, c := range text {
+			switch {
+			case strings.ContainsRune(" ilI.,:;'|!", c):
+				units += .34
+			case strings.ContainsRune("MWmw@%", c):
+				units += 1.02
+			case c >= 'A' && c <= 'Z':
+				units += .8
+			default:
+				units += .62
+			}
+		}
+		size = min(size, (width-left-9)/max(1, units))
+		fmt.Fprintf(&cs, "%s rg BT /F%d %.3f Tf %.2f %.2f Td (%s) Tj ET\n", color, font, size, left, y, escapePDFText(text))
 	}
 	if app.CustomText != "" {
-		for _, ln := range strings.Split(app.CustomText, "\n") {
-			lines = append(lines, struct {
-				text string
-				bold bool
-			}{text: ln, bold: false})
+		lines := strings.Split(app.CustomText, "\n")
+		spacing := min(15.0, (height-12)/float64(len(lines)))
+		for i, ln := range lines {
+			y := 45 + (float64(len(lines)-1)/2-float64(i)-.25)*spacing
+			line(y, spacing*.72, 1, ink, ln)
 		}
 	} else {
-		signer := app.SignerName
-		if signer == "" {
-			signer = "Digitally Signed"
-		}
-		lines = append(lines, struct {
-			text string
-			bold bool
-		}{text: "Digitally signed by " + signer, bold: true})
-
+		var details []string
 		if !app.SigningTime.IsZero() {
-			lines = append(lines, struct {
-				text string
-				bold bool
-			}{text: "Date: " + app.SigningTime.UTC().Format("2006-01-02 15:04:05 UTC"), bold: false})
+			details = append(details, app.SigningTime.UTC().Format("02 Jan 2006   15:04:05 UTC"))
 		}
 		if app.Reason != "" {
-			lines = append(lines, struct {
-				text string
-				bold bool
-			}{text: "Reason: " + app.Reason, bold: false})
+			details = append(details, "Reason: "+app.Reason)
 		}
 		if app.Location != "" {
-			lines = append(lines, struct {
-				text string
-				bold bool
-			}{text: "Location: " + app.Location, bold: false})
+			details = append(details, "Location: "+app.Location)
 		}
-	}
-
-	// Compute font size to fit nicely inside box height
-	availH := h - 12.0
-	lineCount := float64(max(1, len(lines)))
-	fontSize := 9.0
-	lineSpacing := fontSize * 1.35
-	if lineSpacing*lineCount > availH {
-		lineSpacing = availH / lineCount
-		fontSize = lineSpacing / 1.35
-		if fontSize < 5.0 {
-			fontSize = 5.0
+		y := 55 + 6*float64(len(details))
+		if app.SignerName != "" {
+			line(y, 8, 2, "0.13 0.32 0.83", "DIGITALLY SIGNED BY")
+			line(y-18, 15, 2, ink, app.SignerName)
+		} else {
+			line(y-10, 13, 2, ink, "Digitally signed")
 		}
-	}
-
-	yStart := h - 8.0 - fontSize
-	cs.WriteString("0.10 0.14 0.22 rg\n")
-	for i, ln := range lines {
-		y := yStart - float64(i)*lineSpacing
-		if y < 4 {
-			break
+		for i, detail := range details {
+			line(y-33-12*float64(i), 9, 1, muted, detail)
 		}
-		fontName := "/F1"
-		if ln.bold {
-			fontName = "/F2"
-		}
-		cs.WriteString("BT\n")
-		fmt.Fprintf(&cs, "%s %.2f Tf\n", fontName, fontSize)
-		fmt.Fprintf(&cs, "%.2f %.2f Td\n", textLeft, y)
-		fmt.Fprintf(&cs, "(%s) Tj\n", escapePDFText(ln.text))
-		cs.WriteString("ET\n")
 	}
 	cs.WriteString("Q\n")
 
@@ -189,10 +171,10 @@ func BuildAppearance(app VisibleAppearance, allocObj func() int) (*AppearanceObj
 	return res, nil
 }
 
-func buildImageXObject(imgBytes []byte, allocObj func() int) (int, []ExtraObject, error) {
+func buildImageXObject(imgBytes []byte, allocObj func() int) (int, []ExtraObject, float64, error) {
 	img, format, err := image.Decode(bytes.NewReader(imgBytes))
 	if err != nil {
-		return 0, nil, fmt.Errorf("decode image: %w", err)
+		return 0, nil, 0, fmt.Errorf("decode image: %w", err)
 	}
 	bounds := img.Bounds()
 	w, h := bounds.Dx(), bounds.Dy()
@@ -206,7 +188,7 @@ func buildImageXObject(imgBytes []byte, allocObj func() int) (int, []ExtraObject
 			w, h, len(imgBytes))
 		buf.Write(imgBytes)
 		buf.WriteString("\nendstream")
-		return imgObjNum, []ExtraObject{{ObjNum: imgObjNum, Body: buf.Bytes()}}, nil
+		return imgObjNum, []ExtraObject{{ObjNum: imgObjNum, Body: buf.Bytes()}}, float64(w) / float64(h), nil
 	}
 
 	// PNG or other image: extract RGB + optional alpha SMask, compress with FlateDecode
@@ -227,7 +209,7 @@ func buildImageXObject(imgBytes []byte, allocObj func() int) (int, []ExtraObject
 
 	compRGB, err := flateCompress(rgb)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, 0, err
 	}
 
 	var extras []ExtraObject
@@ -235,7 +217,7 @@ func buildImageXObject(imgBytes []byte, allocObj func() int) (int, []ExtraObject
 	if hasAlpha {
 		compAlpha, err := flateCompress(alpha)
 		if err != nil {
-			return 0, nil, err
+			return 0, nil, 0, err
 		}
 		smaskObjNum := allocObj()
 		var sm bytes.Buffer
@@ -256,7 +238,7 @@ func buildImageXObject(imgBytes []byte, allocObj func() int) (int, []ExtraObject
 	buf.WriteString("\nendstream")
 	extras = append(extras, ExtraObject{ObjNum: imgObjNum, Body: buf.Bytes()})
 
-	return imgObjNum, extras, nil
+	return imgObjNum, extras, float64(w) / float64(h), nil
 }
 
 func flateCompress(data []byte) ([]byte, error) {

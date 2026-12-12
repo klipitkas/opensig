@@ -158,8 +158,12 @@ func validateOne(
 				if !opts.ValidationTime.IsZero() {
 					tsaCheckTime = opts.ValidationTime
 				}
+				tsaRoots := opts.TimestampRoots
+				if tsaRoots == nil {
+					tsaRoots = opts.TrustRoots
+				}
 				_, tsaErr := ver.Timestamp.TSACert.Verify(x509.VerifyOptions{
-					Roots:         opts.TrustRoots,
+					Roots:         tsaRoots,
 					Intermediates: tsaInter,
 					CurrentTime:   tsaCheckTime,
 					KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageTimeStamping},

@@ -3,242 +3,244 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>opensig — PAdES Studio &amp; Demo</title>
+  <meta name="color-scheme" content="light dark">
+  <title>Sign and Validate PDF Signatures | opensig PAdES Studio</title>
+  <meta name="description" content="Sign a sample PDF, verify digital signatures and test tamper detection in opensig. Try PAdES-B-B, B-T and B-LT with timestamps and long-term validation.">
+  <link rel="canonical" href="__PUBLIC_ORIGIN__/">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="opensig">
+  <meta property="og:title" content="opensig | PDF signing studio">
+  <meta property="og:description" content="Sign a sample agreement, verify its PAdES signatures and see what happens when the document changes.">
+  <meta property="og:url" content="__PUBLIC_ORIGIN__/">
+  <meta property="og:image" content="__PUBLIC_ORIGIN__/studio-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="opensig PDF signing studio with a pen and signed agreement">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="__PUBLIC_ORIGIN__/studio-card.png">
+  <script>
+    const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+    let preference = 'system';
+    try { preference = localStorage.getItem('opensig-theme') || 'system'; } catch {}
+    if (!['light', 'dark'].includes(preference)) preference = 'system';
+    function applyTheme() {
+      document.documentElement.dataset.theme = preference === 'system'
+        ? (systemTheme.matches ? 'dark' : 'light') : preference;
+    }
+    applyTheme();
+    systemTheme.addEventListener('change', applyTheme);
+  </script>
   <style>
     :root {
-      --bg: #0b0f17;
-      --surface: #121826;
-      --surface-2: #1a2234;
-      --border: #263147;
-      --fg: #e6edf7;
-      --muted: #8b9bb4;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --ok: #22c55e;
-      --ok-bg: rgba(34, 197, 94, 0.12);
-      --warn: #f59e0b;
-      --warn-bg: rgba(245, 158, 11, 0.12);
-      --err: #ef4444;
-      --err-bg: rgba(239, 68, 68, 0.12);
-      --radius: 10px;
+      color-scheme:light;
+      --flag:#7844b8; --value:#096653; --method:#a43e05;
+      --page:#f6f8fc; --surface:#fff; --subtle:#f7f9fd; --secondary:#44526a;
+      --control:#ced8e7; --switch:#8190a9; --action:#2255db; --action-hover:#1644c0;
+      --canvas:#f2f6fc; --dot:#d7dfef; --success-bg:#e5f7ef; --error-bg:#ffedef;
+      --ink:#16233d; --muted:#617089; --line:#dce3ee; --blue:#2255db;
+      --pale:#eff5ff; --green:#137458; --red:#b63443;
+      font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+      color:var(--ink); background:var(--page);
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--fg);
-      line-height: 1.5;
+    :root[data-theme="dark"] {
+        color-scheme:dark;
+        --flag:#c7a6ff; --value:#75dfc3; --method:#ffb880;
+        --page:#0d1421; --surface:#141f31; --subtle:#19273c; --secondary:#c1cfe5;
+        --control:#425573; --switch:#536682; --action:#3266df; --action-hover:#295acc;
+        --canvas:#101a2b; --dot:#2b3b56; --success-bg:#133a34; --error-bg:#472432;
+        --ink:#eff4ff; --muted:#a9bad4; --line:#2c3b53; --blue:#92baff;
+        --pale:#20375c; --green:#77e1b5; --red:#ff9da8;
     }
-    .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 60px; }
-
-    /* Header */
-    header {
-      display: flex; justify-content: space-between; align-items: center;
-      gap: 16px; flex-wrap: wrap; padding-bottom: 18px;
-      border-bottom: 1px solid var(--border); margin-bottom: 20px;
+    .theme-picker {position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;color:var(--secondary)}
+    .theme-picker:hover {background:var(--pale);color:var(--blue)}
+    .theme-picker:focus-within {outline:2px solid var(--blue);outline-offset:2px}
+    #theme {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+    .command {color:var(--blue);font-weight:700}
+    .flag {color:var(--flag)}
+    .value {color:var(--value)}
+    .method {color:var(--method)}
+    * {box-sizing:border-box}
+    body,h1,h2,h3,p {margin:0}
+    button,input {font:inherit;color:inherit;min-width:0}
+    button,summary,input[type=checkbox],input[type=file] {cursor:pointer}
+    a {color:inherit;text-decoration:none}
+    button {background:none;border:0;padding:0}
+    svg {flex:none;vertical-align:middle}
+    .icon {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+    :focus-visible {outline:3px solid #91baff;outline-offset:3px}
+    .hidden,.pane:not(.active),.toast:empty {display:none!important}
+    .wrap {width:min(1160px,92%);margin:auto}
+    header {background:var(--surface);border-bottom:1px solid var(--line)}
+    .bar,.brand,nav,nav a,nav summary,.intro,.btn,.toggle-box,.inspector-head,.tools,h2,.tabs,.tab,.sig-card-head,.verdict,.chk {
+      display:flex;align-items:center;gap:9px
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .logo {
-      width: 38px; height: 38px; border-radius: 9px;
-      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-      display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff;
+    .bar,.intro,.inspector-head,.sig-card-head,.verdict,.chk {justify-content:space-between}
+    .bar {height:72px}
+    .brand {font-size:24px;font-weight:720;letter-spacing:-1px}
+    .brand small {font-size:11px;letter-spacing:.6px;background:var(--pale);color:var(--blue);border-radius:5px;padding:3px 7px;margin-left:4px}
+    nav {font-size:13px;font-weight:550;color:var(--secondary)}
+    nav details {position:relative}
+    nav summary {list-style:none}
+    summary::-webkit-details-marker {display:none}
+    nav a:hover,summary:hover,.tab:hover,.tools button:hover {color:var(--blue)}
+    nav details div {position:absolute;right:0;top:34px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 10px 32px #16233d1a;width:225px;z-index:2}
+    nav details a {padding:9px;border-radius:6px}
+    nav details a:hover {background:var(--pale)}
+    .intro {padding:35px 0 25px}
+    h1 {font-size:32px;line-height:1.25;letter-spacing:-1.2px;font-weight:680}
+    p {color:var(--muted)}
+    .intro p {margin-top:5px;font-size:15px}
+    .btn {justify-content:center;min-height:40px;padding:0 16px;border:1px solid var(--control);background:var(--surface);box-shadow:0 2px 3px #16233d08;border-radius:9px;font-weight:600;font-size:13px}
+    .btn:hover,.pill:hover {border-color:#94b1f5;background:var(--pale);color:var(--blue)}
+    .btn-primary {background:var(--action);border-color:var(--action);color:white;box-shadow:0 2px 4px #2255db26}
+    .btn-primary:hover {background:var(--action-hover);color:white;border-color:var(--action-hover)}
+    .btn-block {width:100%;min-height:46px;font-size:15px;margin-top:22px}
+    .grid {display:grid;grid-template-columns:420px minmax(0,1fr);gap:24px;margin-bottom:50px}
+    .card {min-width:0;background:var(--surface);box-shadow:0 3px 9px #16233d06,0 1px 2px #16233d06;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+    .grid > .card:first-child {align-self:start}
+    .tabs,.inspector-head {min-height:58px;border-bottom:1px solid var(--line);padding:0 22px}
+    .tabs {justify-content:space-between}
+    .tab {font-weight:550;color:var(--muted);height:58px;gap:6px;border-bottom:2px solid transparent;margin-bottom:-1px}
+    .tab.active {color:var(--blue);border-color:currentColor}
+    .card-body {padding:24px}
+    label,.field-label {display:block;font-weight:580;font-size:13px;margin:18px 0 7px}
+    .pane>label:first-child,.row label,.row4 label {margin-top:0}
+    .toggle-box {flex-direction:row-reverse;justify-content:space-between;margin:18px 0 0;font-size:14px}
+    input[type=checkbox] {appearance:none;width:36px;height:21px;border-radius:14px;background:var(--switch);padding:3px;flex:none;margin:0}
+    input[type=checkbox]:checked {background:var(--action)}
+    input[type=checkbox]:before {content:"";display:block;width:15px;height:15px;border-radius:50%;background:white;box-shadow:0 1px 3px #0002}
+    input[type=checkbox]:checked:before {transform:translateX(15px)}
+    input:not([type=checkbox]) {border:1px solid var(--control);border-radius:8px;width:100%;padding:10px;font-size:13px;background:var(--surface)}
+    input[type=file] {font-size:12px;color:var(--muted)}
+    ::file-selector-button {border:0;border-radius:4px;background:var(--pale);color:var(--blue);padding:5px;cursor:pointer}
+    .row,.row4,.pill-group,.checks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+    .row4 {grid-template-columns:repeat(4,minmax(0,1fr))}
+    .pill-group {grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
+    .pill {border:1px solid var(--line);border-radius:9px;padding:12px 0;font-size:13px;font-weight:620}
+    .pill small,.kit small {display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:2px}
+    .pill.active {background:var(--pale);color:var(--blue);border-color:var(--blue);box-shadow:inset 0 0 0 .5px var(--blue)}
+    .pill.active small {color:inherit}
+    .kit {display:flex;align-items:center;gap:12px;background:var(--subtle);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:12px;font-size:13px}
+    .kit .icon {color:var(--blue);width:26px;height:26px}
+    .stamp {border-top:1px solid var(--line);padding-top:18px}
+    .stamp span {display:flex;gap:8px;align-items:center}
+    .settings {margin-top:16px;font-size:13px}
+    .settings summary {display:flex;align-items:center;gap:8px;color:var(--secondary);font-weight:550}
+    .settings summary svg:last-child {margin-left:auto}
+    details[open]>summary svg:last-child {transform:rotate(180deg)}
+    .toast {margin-top:12px;font-size:13px;overflow-wrap:anywhere}
+    .ok,.valid {color:var(--green)}
+    .err,.invalid,.sig-errors {color:var(--red)}
+    .viewer {display:flex;flex-direction:column;align-self:start;width:100%;min-height:100%}
+    h2 {font-size:15px;letter-spacing:-.25px;overflow-wrap:anywhere}
+    .inspector-head {flex-wrap:wrap;padding-block:10px;gap:6px}
+    .tools {flex-wrap:wrap;gap:4px}
+    .tools button:hover {background:var(--pale)}
+    .tools button {padding:7px 5px;border-radius:6px;display:flex;color:var(--muted);align-items:center;gap:4px;font-size:11px;font-weight:550}
+    .tools .icon {width:15px;height:15px}
+    #tamperBtn[aria-pressed=true] {background:var(--pale);color:var(--blue)}
+    .pdf-frame-wrap {display:grid;place-items:center;flex:1;min-height:490px;background:radial-gradient(var(--dot) .85px,transparent 1px) center/18px 18px,var(--canvas)}
+    .pdf-placeholder {text-align:center;padding:30px 16px}
+    .art {width:228px;max-width:85%}
+    h3 {font-size:20px;letter-spacing:-.6px;margin:16px 0 6px}
+    .pdf-placeholder p {max-width:315px;margin:auto;text-wrap:balance}
+    .pdf-placeholder button {margin:20px auto 0;color:var(--blue)}
+    iframe {width:100%;height:100%;min-height:520px;border:0;background:var(--surface)}
+    .expanded .pdf-frame-wrap {min-height:calc(100dvh - 60px)}
+    .viewer.expanded {position:fixed;inset:0;z-index:5;height:100dvh;overflow:auto;border-radius:0}
+    body:has(.expanded) {overflow:hidden}
+    .report-box {padding:18px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+    .verdict,.sig-card-head {flex-wrap:wrap;font-weight:600}
+    .sig-card {margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+    .checks {margin:12px 0;gap:8px 18px}
+    .badge {padding:3px 7px;border-radius:5px;font-size:11px;background:var(--pale);color:var(--blue)}
+    .badge-ok {background:var(--success-bg);color:var(--green)}
+    .badge-err {background:var(--error-bg);color:var(--red)}
+    .sig-meta,.report-box summary {font-size:12px;color:var(--muted)}
+    pre {font:12px/1.65 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--subtle);border-radius:8px;padding:12px;max-height:350px;overflow:auto}
+    @media(max-width:950px) {
+      .grid {grid-template-columns:375px minmax(0,1fr);gap:15px}
+      .card-body,.tabs,.inspector-head {padding-inline:16px}
+      .checks {grid-template-columns:1fr}
+      .tools {gap:2px}
     }
-    h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
-    .sub { color: var(--muted); font-size: 12.5px; }
-    .nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .nav a {
-      color: var(--muted); text-decoration: none; font-size: 12.5px;
-      padding: 6px 11px; border: 1px solid var(--border); border-radius: 7px;
-      transition: all 0.15s;
+    @media(max-width:780px) {
+      .wrap {max-width:540px}
+      .grid {grid-template-columns:1fr}
+      .intro {flex-wrap:wrap;padding:24px 0 18px;gap:14px}
+      .intro p {font-size:14px}
+      h1 {font-size:27px}
+      .brand small,.tab .icon {display:none}
+      .bar {height:60px}
+      .brand {font-size:19px;gap:5px}
+      .brand svg {width:29px}
+      nav {gap:6px;font-size:12px}
+      nav details div {right:-70px}
+      .tools button {padding:6px 4px;gap:3px}
+      .pdf-frame-wrap {min-height:375px}
+      .pill {font-size:12px}
+      .row,.row4 {gap:8px}
+      .row4 label {font-size:11px}
+      .viewer {scroll-margin:10px}
     }
-    .nav a:hover { color: var(--fg); border-color: var(--accent); }
-
-    /* Quick Demo Banner */
-    .banner {
-      background: linear-gradient(135deg, rgba(59,130,246,0.14), rgba(37,99,235,0.04));
-      border: 1px solid rgba(59,130,246,0.35);
-      border-radius: var(--radius);
-      padding: 16px 20px;
-      margin-bottom: 22px;
-      display: flex; justify-content: space-between; align-items: center;
-      gap: 16px; flex-wrap: wrap;
-    }
-    .banner-text h2 { margin: 0 0 3px; font-size: 15px; }
-    .banner-text p { margin: 0; font-size: 13px; color: var(--muted); }
-    .banner-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-
-    /* Buttons */
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 9px 15px; border-radius: 7px; border: 1px solid transparent;
-      font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s;
-      text-decoration: none;
-    }
-    .btn-primary { background: var(--accent); color: #fff; }
-    .btn-primary:hover { background: var(--accent-hover); }
-    .btn-secondary { background: var(--surface-2); color: var(--fg); border-color: var(--border); }
-    .btn-secondary:hover { border-color: var(--accent); }
-    .btn-danger { background: var(--err-bg); color: #fca5a5; border-color: rgba(239,68,68,0.35); }
-    .btn-danger:hover { background: rgba(239,68,68,0.22); }
-    .btn-sm { padding: 6px 11px; font-size: 12px; }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-block { width: 100%; margin-top: 14px; }
-
-    /* Main Grid */
-    .grid { display: grid; grid-template-columns: 440px 1fr; gap: 20px; align-items: start; }
-    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
-
-    .card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); overflow: hidden;
-    }
-    .card-body { padding: 18px 20px; }
-
-    /* Tabs */
-    .tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--surface-2); }
-    .tab {
-      flex: 1; padding: 11px 8px; text-align: center; font-size: 13px; font-weight: 600;
-      color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent;
-      cursor: pointer; transition: all 0.15s;
-    }
-    .tab:hover { color: var(--fg); }
-    .tab.active { color: var(--fg); border-bottom-color: var(--accent); background: var(--surface); }
-    .pane { display: none; }
-    .pane.active { display: block; }
-
-    /* Forms */
-    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; font-weight: 500; }
-    input[type=text], input[type=password], input[type=number], select, input[type=file] {
-      width: 100%; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--fg); font-size: 13px; outline: none;
-    }
-    input:focus, select:focus { border-color: var(--accent); }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .row4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-
-    .pill-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
-    .pill {
-      padding: 8px 6px; border-radius: 7px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--muted); font-size: 12.5px; font-weight: 600;
-      text-align: center; cursor: pointer; transition: all 0.15s;
-    }
-    .pill small { display: block; font-weight: 400; font-size: 10.5px; opacity: 0.8; }
-    .pill.active { border-color: var(--accent); background: rgba(59,130,246,0.14); color: #fff; }
-
-    .toggle-box {
-      display: flex; align-items: center; gap: 9px; margin-top: 12px;
-      padding: 10px 12px; border-radius: 7px; background: var(--surface-2);
-      border: 1px solid var(--border); font-size: 13px; cursor: pointer;
-    }
-    .toggle-box input { width: auto; accent-color: var(--accent); }
-
-    .custom-uploads { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--border); }
-    .hidden { display: none !important; }
-
-    /* Right Inspector */
-    .inspector-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid var(--border);
-      background: var(--surface-2);
-    }
-    .inspector-head h3 { margin: 0; font-size: 14px; }
-    .pdf-frame-wrap {
-      background: #1f2937; height: 460px; display: flex; align-items: center; justify-content: center;
-      position: relative;
-    }
-    .pdf-frame-wrap iframe { width: 100%; height: 100%; border: 0; }
-    .pdf-placeholder { text-align: center; color: var(--muted); padding: 24px; }
-    .pdf-placeholder p { margin: 8px 0 0; font-size: 13px; }
-
-    /* Validation Report UI */
-    .report-box { padding: 18px 20px; border-top: 1px solid var(--border); }
-    .verdict {
-      display: flex; justify-content: space-between; align-items: center; gap: 12px;
-      flex-wrap: wrap; padding: 12px 16px; border-radius: 8px; margin-bottom: 14px;
-    }
-    .verdict.valid { background: var(--ok-bg); border: 1px solid rgba(34,197,94,0.35); color: #86efac; }
-    .verdict.invalid { background: var(--err-bg); border: 1px solid rgba(239,68,68,0.35); color: #fca5a5; }
-    .verdict-title { font-weight: 700; font-size: 15px; }
-    .badge {
-      display: inline-block; padding: 3px 9px; border-radius: 999px;
-      font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em;
-    }
-    .badge-ok { background: var(--ok-bg); color: #86efac; border: 1px solid rgba(34,197,94,0.3); }
-    .badge-err { background: var(--err-bg); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
-    .badge-blue { background: rgba(59,130,246,0.16); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
-    .badge-warn { background: var(--warn-bg); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
-
-    .sig-card {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-      padding: 14px; margin-bottom: 12px;
-    }
-    .sig-card-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      flex-wrap: wrap; margin-bottom: 10px;
-    }
-    .checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
-    .chk {
-      padding: 7px 10px; border-radius: 6px; background: var(--surface);
-      border: 1px solid var(--border); font-size: 12px;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .sig-meta { margin-top: 10px; font-size: 12px; color: var(--muted); display: grid; gap: 3px; }
-    .sig-errors { margin-top: 10px; padding: 8px 10px; border-radius: 6px; background: var(--err-bg); color: #fca5a5; font-size: 12px; }
-
-    details { margin-top: 12px; }
-    summary { cursor: pointer; font-size: 12.5px; color: var(--muted); user-select: none; }
-    pre {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
-      padding: 12px; overflow: auto; font-size: 11.5px; max-height: 300px; margin: 8px 0 0;
-      color: #cbd5e1;
-    }
-    .toast { font-size: 12.5px; margin-top: 10px; min-height: 18px; }
-    .toast.ok { color: #86efac; }
-    .toast.err { color: #fca5a5; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
+  <header>
+    <div class="wrap bar">
       <div class="brand">
         <svg width="38" height="38" viewBox="0 0 128 128" fill="none" aria-label="opensig logo">
           <rect width="128" height="128" rx="28" fill="#1d4ed8"/>
           <path d="M24 84C35 46 46 42 52 70C58 94 69 48 77 63C83 73 91 58 104 69" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <div>
-          <h1>opensig</h1>
-          <div class="sub">PAdES PDF Signing &amp; Validation</div>
+        opensig <small>DEMO</small>
+      </div>
+      <nav>
+        <details>
+          <summary>Resources <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div>
+            <a href="/v1/demo/sample.pdf" target="_blank">Sample PDF</a>
+            <a href="/v1/demo/signer.p12">Demo .p12 (password: demo)</a>
+            <a href="/v1/demo/ca.pem">Demo root CA</a>
+            <a href="/openapi.yaml" target="_blank">OpenAPI 3.1</a>
+            <a href="/healthz" target="_blank">Server health</a>
+          </div>
+        </details>
+        <div class="theme-picker">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <g data-mode="system"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8"/></g>
+            <g data-mode="light" class="hidden"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+            <path data-mode="dark" class="hidden" d="M21 13A9 9 0 0 1 11 3a8 8 0 1 0 10 10Z"/>
+          </svg>
+          <select id="theme" aria-label="Color theme">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
         </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>PDF signing studio</h1>
+        <p>Sign, validate and extend PDF signatures with PAdES.</p>
       </div>
-      <div class="nav">
-        <a href="/v1/demo/sample.pdf" target="_blank">Sample PDF</a>
-        <a href="/v1/demo/signer.p12">Demo .p12 (pass: demo)</a>
-        <a href="/v1/demo/ca.pem">Demo Root CA</a>
-        <a href="/openapi.yaml" target="_blank">OpenAPI 3.1</a>
-        <a href="/healthz" target="_blank">Health</a>
-      </div>
-    </header>
-
-    <div class="banner">
-      <div class="banner-text">
-        <h2>Try it immediately — no certificate or PDF required</h2>
-        <p>Uses the built-in Demo Contract PDF, Demo PKCS#12 signer, local RFC 3161 TSA, and local OCSP responder for full PAdES-B-LT.</p>
-      </div>
-      <div class="banner-actions">
-        <button id="quickDemoBtn" class="btn btn-primary" type="button">1-Click Demo: Sign &amp; Validate (PAdES-B-LT)</button>
-        <button id="loadUnsignedBtn" class="btn btn-secondary" type="button">Preview Sample PDF</button>
-      </div>
+      <button id="quickDemoBtn" class="btn" type="button" title="Sign and validate the sample PDF with PAdES-B-LT"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8Z"/></svg> Run quick demo</button>
     </div>
 
     <div class="grid">
       <!-- Left Controls -->
       <div class="card">
         <div class="tabs">
-          <button class="tab active" data-tab="sign">Sign</button>
-          <button class="tab" data-tab="validate">Validate</button>
-          <button class="tab" data-tab="extend">Extend</button>
-          <button class="tab" data-tab="api">API / curl</button>
+          <button class="tab active" data-tab="sign" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4M13 21h8"/></svg> Sign</button>
+          <button class="tab" data-tab="validate" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6"/></svg> Validate</button>
+          <button class="tab" data-tab="extend" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg> Extend</button>
+          <button class="tab" data-tab="api" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg> API</button>
         </div>
 
         <div class="card-body">
@@ -246,10 +248,14 @@
           <form id="signForm" class="pane active" data-pane="sign">
             <label class="toggle-box">
               <input type="checkbox" id="useDemoKit" checked>
-              <span><strong>Use Built-in Demo PDF &amp; Demo Certificate</strong></span>
+              <span>Use demo files</span>
             </label>
 
+            <div class="kit" id="kit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6"/></svg>
+              <div><strong>Design services agreement.pdf</strong><small>Sample PDF and signing certificate</small></div>
+            </div>
             <div id="customSignUploads" class="custom-uploads hidden">
+              <p>Files and keys are sent to this server. Use test credentials only.</p>
               <label>PDF Document *</label>
               <input type="file" name="file" accept="application/pdf">
               <label>PKCS#12 Keystore (.p12 / .pfx)</label>
@@ -262,17 +268,12 @@
               </div>
             </div>
 
-            <label>PAdES Baseline Level</label>
+            <div class="field-label">PAdES signature level</div>
             <input type="hidden" name="level" id="levelInput" value="lt">
             <div class="pill-group" id="levelPills">
-              <div class="pill" data-level="b">PAdES-B-B<small>Basic CMS</small></div>
-              <div class="pill" data-level="t">PAdES-B-T<small>+ Timestamp</small></div>
-              <div class="pill active" data-level="lt">PAdES-B-LT<small>+ /DSS OCSP</small></div>
-            </div>
-
-            <div id="tsaWrap">
-              <label>RFC 3161 TSA URL (defaults to local demo TSA)</label>
-              <input type="text" name="tsa_url" id="tsaUrlInput">
+              <button type="button" class="pill" aria-pressed="false" data-level="b">PAdES-B-B<small>Basic</small></button>
+              <button type="button" class="pill" aria-pressed="false" data-level="t">PAdES-B-T<small>Timestamp</small></button>
+              <button type="button" class="pill active" aria-pressed="true" data-level="lt">PAdES-B-LT<small>Long-term</small></button>
             </div>
 
             <div class="row">
@@ -280,12 +281,18 @@
               <div><label>Location</label><input type="text" name="location" value="Athens, EU"></div>
             </div>
 
-            <label class="toggle-box">
+            <label class="toggle-box stamp">
               <input type="checkbox" name="visible" id="visibleCheck" value="true" checked>
-              <span>Render visible signature stamp on PDF</span>
+              <span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M4 17v-2q0-2 3-2h10q3 0 3 2v2zM10 13c0-4-2-5-2-7a4 4 0 018 0c0 2-2 3-2 7"/></svg> Visible signature</span>
             </label>
 
-            <div id="visibleOpts">
+            <details class="settings">
+              <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0M18 17a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0"/></svg> Advanced settings <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+              <div id="tsaWrap">
+                <label for="tsaUrlInput">Timestamp server URL (RFC 3161)</label>
+                <input type="text" name="tsa_url" id="tsaUrlInput">
+              </div>
+              <div id="visibleOpts">
               <div class="row4">
                 <div><label>Page</label><input type="number" name="page" value="1" min="1"></div>
                 <div><label>X (pt)</label><input type="number" name="x" value="50"></div>
@@ -298,8 +305,9 @@
               </div>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block" id="signSubmitBtn">Sign PDF &amp; Validate</button>
-            <div id="signToast" class="toast"></div>
+            </details>
+            <button type="submit" class="btn btn-primary btn-block" id="signSubmitBtn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4M13 21h8"/></svg> Sign &amp; validate PDF</button>
+            <div id="signToast" class="toast" role="status"></div>
           </form>
 
           <!-- VALIDATE PANE -->
@@ -326,7 +334,7 @@
             </label>
 
             <button type="submit" class="btn btn-primary btn-block">Validate PDF</button>
-            <div id="valToast" class="toast"></div>
+            <div id="valToast" class="toast" role="status"></div>
           </form>
 
           <!-- EXTEND PANE -->
@@ -339,7 +347,7 @@
             <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">Leave empty to extend the currently previewed PDF.</div>
 
             <button type="submit" class="btn btn-primary btn-block">Extend to PAdES-B-LT</button>
-            <div id="extToast" class="toast"></div>
+            <div id="extToast" class="toast" role="status"></div>
           </form>
 
           <!-- API / CURL PANE -->
@@ -357,39 +365,78 @@
         </div>
       </div>
 
-      <!-- Right Live Preview & Validation Inspector -->
-      <div class="card">
+      <section class="card viewer" aria-label="PDF preview and validation">
         <div class="inspector-head">
-          <h3 id="previewTitle">Document Preview</h3>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button id="cosignBtn" class="btn btn-secondary btn-sm hidden" type="button">+ Add 2nd Signature</button>
-            <button id="tamperBtn" class="btn btn-danger btn-sm hidden" type="button">Tamper 1 Byte (Test Attack)</button>
-            <button id="downloadBtn" class="btn btn-primary btn-sm hidden" type="button">Download PDF</button>
+          <h2><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6"/></svg> <span id="previewTitle">Document preview</span></h2>
+          <div class="tools">
+            <button id="cosignBtn" class="hidden" title="Add a second signature" aria-label="Add a second signature"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span>Co-sign</span></button>
+            <button id="tamperBtn" class="hidden" title="Test tamper detection" aria-label="Test tamper detection"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 21h20zM12 10v4m0 3v.2"/></svg><span>Test tampering</span></button>
+            <button id="downloadBtn" class="hidden" title="Download PDF" aria-label="Download PDF"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6"/></svg><span>Download</span></button>
+            <button id="expandBtn" title="Expand preview" aria-label="Expand preview" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Expand</span></button>
           </div>
         </div>
-
         <div class="pdf-frame-wrap" id="pdfWrap">
           <div class="pdf-placeholder">
-            <div style="font-size:32px; opacity:0.6;">&#128196;</div>
-            <p>Click <strong>1-Click Demo: Sign &amp; Validate</strong> above to sign the sample contract and inspect the result live.</p>
+            <svg class="art" viewBox="0 0 240 184" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="paper" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f8faff"/></linearGradient>
+                <linearGradient id="ink"><stop stop-color="#1b45bf"/><stop offset=".36" stop-color="#568aff"/><stop offset=".65" stop-color="#235bee"/><stop offset="1" stop-color="#113aab"/></linearGradient>
+                <filter id="shadow" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="1" dy="7" stdDeviation="6" flood-color="#224a99" flood-opacity=".16"/></filter>
+              </defs>
+              <g filter="url(#shadow)">
+                <rect x="57" y="24" width="115" height="139" rx="8" fill="#d5e4ff" stroke="#a9c5ff" transform="rotate(8 114 94)"/>
+                <g transform="rotate(-8 106 88)">
+                  <path d="M58 16H141L165 40V150Q165 158 157 158H58Q50 158 50 150V24Q50 16 58 16Z" fill="url(#paper)" stroke="#b3c9f5"/>
+                  <path d="M141 16V33Q141 40 148 40H165" fill="#dfebff" stroke="#b3c9f5"/>
+                  <path d="M69 44H108" stroke="#699afa" stroke-width="6" stroke-linecap="round"/>
+                  <path d="M69 63H143M69 75H133M69 87H114M69 135H144" stroke="#d3e1f8" stroke-width="4" stroke-linecap="round"/>
+                  <path d="M68 125C92 115 106 91 96 94C86 97 71 142 94 118S91 136 109 118Q113 113 115 119T128 116" stroke="#2559dd" stroke-width="3" stroke-linecap="round"/>
+                </g>
+                <g transform="translate(137 115) rotate(37)">
+                  <rect x="-9" y="-108" width="18" height="90" rx="8" fill="url(#ink)"/>
+                  <path d="M-9 -24H9V-17L0 0L-9 -17Z" fill="#e1edff" stroke="#6387d7"/>
+                  <path d="M0 -12V-2M-9 -21H9M-9 -72H9" stroke="#1b43a8" stroke-width="2"/>
+                  <circle cy="-12" r="2" fill="#1b43a8"/>
+                  <path d="M-9 -97H-12Q-15 -97 -15 -92V-76" stroke="#3569da" stroke-width="3" stroke-linecap="round"/>
+                </g>
+              </g>
+              <path d="M20 70Q30 69 31 57Q32 69 42 70Q32 71 31 83Q30 71 20 70M191 129Q199 128 200 118Q201 128 209 129Q201 130 200 140Q199 130 191 129" fill="#739fff"/>
+              <circle cx="175" cy="14" r="3" fill="#9bbdff"/>
+            </svg>
+            <h3>Your preview will appear here</h3>
+            <p>Sign a PDF to see the document and its validation report.</p>
+            <button id="loadUnsignedBtn" class="btn" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12M15 12a3 3 0 11-6 0 3 3 0 016 0"/></svg> Preview sample PDF</button>
           </div>
         </div>
-
-        <div id="reportBox" class="report-box hidden"></div>
-      </div>
+        <div id="reportBox" class="report-box hidden" aria-live="polite"></div>
+      </section>
     </div>
-  </div>
+  </main>
 
   <script>
+    const theme = document.getElementById('theme');
+    function updateThemeIcon() {
+      document.querySelectorAll('[data-mode]').forEach(icon => icon.classList.toggle('hidden', icon.dataset.mode !== preference));
+      theme.title = 'Color theme (' + theme.selectedOptions[0].textContent + ')';
+    }
+    theme.value = preference;
+    updateThemeIcon();
+    theme.onchange = () => {
+      preference = theme.value;
+      updateThemeIcon();
+      applyTheme();
+      try { localStorage.setItem('opensig-theme', preference); } catch {}
+    };
     const origin = window.location.origin;
-    const demoTSA = origin + '/v1/demo/tsa';
-    document.getElementById('tsaUrlInput').value = demoTSA;
+    const tsaInput = document.getElementById('tsaUrlInput');
 
     // Hide demo-only controls automatically if server is running in prod mode
     fetch('/v1/config').then(r => r.json()).then(cfg => {
+      tsaInput.placeholder = cfg.demo_tsa_label || 'Server default';
       if (!cfg.demo_enabled) {
-        document.querySelector('.banner')?.classList.add('hidden');
-        document.querySelectorAll('.nav a[href^="/v1/demo/"]').forEach(a => a.classList.add('hidden'));
+        document.querySelectorAll('#quickDemoBtn, #loadUnsignedBtn, .brand small, #kit, [data-tab="api"]').forEach(el => el.classList.add('hidden'));
+        document.getElementById('tsaWrap').hidden = !cfg.allow_custom_tsa_url;
+        document.querySelectorAll('nav a[href^="/v1/demo/"]').forEach(a => a.classList.add('hidden'));
         const useDemo = document.getElementById('useDemoKit');
         useDemo.checked = false;
         useDemo.closest('label')?.classList.add('hidden');
@@ -400,6 +447,28 @@
       }
     }).catch(() => {});
 
+    document.querySelectorAll('label + input').forEach(input => {
+      input.id ||= input.form.id + '-' + input.name;
+      input.previousElementSibling.htmlFor = input.id;
+    });
+    const viewer = document.querySelector('.viewer');
+    const expand = document.getElementById('expandBtn');
+    expand.onclick = () => {
+      const open = viewer.classList.toggle('expanded');
+      expand.setAttribute('aria-pressed', open);
+      expand.title = open ? 'Exit expanded preview' : 'Expand preview';
+      expand.setAttribute('aria-label', expand.title);
+      expand.querySelector('span').textContent = open ? 'Collapse' : 'Expand';
+      document.querySelectorAll('header, .intro, .grid > div').forEach(el => el.inert = open);
+    };
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && viewer.classList.contains('expanded')) expand.click();
+      if (e.key === 'Escape') document.querySelector('nav details').open = false;
+    });
+    document.addEventListener('click', e => {
+      if (!e.target.closest('nav summary')) document.querySelector('nav details').open = false;
+    });
+
     // Populate curl examples
     document.getElementById('curlDownload').textContent =
       `curl -sO ${origin}/v1/demo/sample.pdf\n` +
@@ -408,7 +477,7 @@
     document.getElementById('curlSign').textContent =
       `curl -X POST ${origin}/v1/sign \\\n` +
       `  -F file=@sample.pdf -F p12=@signer.p12 -F password=demo \\\n` +
-      `  -F level=lt -F tsa_url=${demoTSA} \\\n` +
+      `  -F level=lt \\\n` +
       `  -F visible=true -F x=50 -F y=95 -F width=250 -F height=90 \\\n` +
       `  -F reason="Approved" -F location="Athens" \\\n` +
       `  -o signed.pdf`;
@@ -416,9 +485,29 @@
       `curl -X POST ${origin}/v1/validate \\\n` +
       `  -F file=@signed.pdf -F ca=@ca.pem | jq`;
 
+    // Tokenize only our curl examples. Preserve the exact command when copied.
+    document.querySelectorAll('[data-pane="api"] pre').forEach(block => {
+      const tokens = block.textContent.split(/(https?:\/\/[^\s]+|"[^"]*"|@[\w.]+|-[a-zA-Z]+|\b(?:curl|jq|POST)\b|\b\w+(?==))/g);
+      block.replaceChildren();
+      tokens.forEach((text, i) => {
+        if (i % 2 === 0) return block.append(text);
+        const span = document.createElement('span');
+        span.className = text === 'curl' || text === 'jq' ? 'command'
+          : text.startsWith('-') ? 'flag' : text === 'POST' ? 'method'
+          : tokens[i+1].startsWith('=') ? 'command' : 'value';
+        span.textContent = text;
+        block.append(span);
+      });
+    });
+
     let currentPDFBytes = null;
     let currentPDFName = 'signed.pdf';
     let currentBlobURL = null;
+    let currentTitle = '';
+    let currentReport = null;
+    let originalPDF = null;
+    const tamperBtn = document.getElementById('tamperBtn');
+    const warningPath = tamperBtn.querySelector('path').getAttribute('d');
     let demoCache = {};
 
     async function fetchDemoAsset(path) {
@@ -430,7 +519,18 @@
       return demoCache[path];
     }
 
-    function showPDF(bytes, title, name, isSigned) {
+    function showPDF(bytes, title, name, isSigned, original = null) {
+      currentTitle = title;
+      currentReport = null;
+      originalPDF = original;
+      const label = original ? 'Undo tampering' : 'Test tampering';
+      tamperBtn.title = label;
+      tamperBtn.setAttribute('aria-label', label);
+      tamperBtn.setAttribute('aria-pressed', Boolean(original));
+      tamperBtn.querySelector('span').textContent = label;
+      tamperBtn.querySelector('path').setAttribute('d', original ? 'M9 4L3 10l6 6M3 10h11a6 6 0 0 1 0 12' : warningPath);
+      document.getElementById('reportBox').classList.add('hidden');
+      if (matchMedia('(max-width:780px)').matches) viewer.scrollIntoView();
       currentPDFBytes = new Uint8Array(bytes);
       currentPDFName = name;
       if (currentBlobURL) URL.revokeObjectURL(currentBlobURL);
@@ -438,16 +538,19 @@
       currentBlobURL = URL.createObjectURL(blob);
 
       document.getElementById('previewTitle').textContent = `${title} (${(currentPDFBytes.length / 1024).toFixed(1)} KB)`;
-      document.getElementById('pdfWrap').innerHTML = `<iframe src="${currentBlobURL}#view=FitH"></iframe>`;
+      document.getElementById('pdfWrap').innerHTML = `<iframe title="PDF document" src="${currentBlobURL}#toolbar=0&view=Fit"></iframe>`;
       document.getElementById('downloadBtn').classList.remove('hidden');
       document.getElementById('tamperBtn').classList.toggle('hidden', !isSigned);
-      document.getElementById('cosignBtn').classList.toggle('hidden', !isSigned);
+      document.getElementById('cosignBtn').classList.toggle('hidden', !isSigned || Boolean(original));
     }
 
     // Tabs
     document.querySelectorAll('.tab').forEach(btn => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t => {
+          t.classList.remove('active');
+          t.setAttribute('aria-pressed', t === btn);
+        });
         document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
         btn.classList.add('active');
         document.querySelector(`.pane[data-pane="${btn.dataset.tab}"]`).classList.add('active');
@@ -457,7 +560,10 @@
     // Level pills
     document.querySelectorAll('#levelPills .pill').forEach(p => {
       p.addEventListener('click', () => {
-        document.querySelectorAll('#levelPills .pill').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('#levelPills .pill').forEach(x => {
+          x.classList.remove('active');
+          x.setAttribute('aria-pressed', x === p);
+        });
         p.classList.add('active');
         document.getElementById('levelInput').value = p.dataset.level;
         document.getElementById('tsaWrap').classList.toggle('hidden', p.dataset.level === 'b');
@@ -466,6 +572,7 @@
 
     // Toggle demo vs custom uploads
     document.getElementById('useDemoKit').addEventListener('change', (e) => {
+      document.getElementById('kit').classList.toggle('hidden', !e.target.checked);
       document.getElementById('customSignUploads').classList.toggle('hidden', e.target.checked);
     });
     document.getElementById('visibleCheck').addEventListener('change', (e) => {
@@ -473,6 +580,7 @@
     });
 
     async function validateBytes(pdfUint8, useDemoCA = true, customCAFile = null, checkRev = true, allowLive = false) {
+      const preview = currentPDFBytes;
       const fd = new FormData();
       fd.append('file', new Blob([pdfUint8], { type: 'application/pdf' }), 'doc.pdf');
       if (customCAFile) {
@@ -487,16 +595,23 @@
       const res = await fetch('/v1/validate', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || res.statusText);
-      renderReport(data);
+      if (preview === currentPDFBytes) renderReport(data);
       return data;
+    }
+
+    function escapeHTML(value) {
+      const node = document.createElement('span');
+      node.textContent = value;
+      return node.innerHTML;
     }
 
     function chkHTML(label, ok, text) {
       const cls = ok ? 'badge-ok' : 'badge-err';
-      return `<div class="chk"><span>${label}</span><span class="badge ${cls}">${text}</span></div>`;
+      return `<div class="chk"><span>${label}</span><span class="badge ${cls}">${escapeHTML(text)}</span></div>`;
     }
 
     function renderReport(r) {
+      currentReport = r;
       const box = document.getElementById('reportBox');
       box.classList.remove('hidden');
 
@@ -504,7 +619,7 @@
         <div class="verdict ${r.valid ? 'valid' : 'invalid'}">
           <div class="verdict-title">${r.valid ? '&#10003; DOCUMENT VALID' : '&#10007; DOCUMENT INVALID'}</div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <span class="badge badge-blue">${r.signature_count} Signature(s)</span>
+            <span class="badge badge-blue">${r.signature_count} signature${r.signature_count === 1 ? '' : 's'}</span>
             ${r.has_dss ? `<span class="badge badge-ok">/DSS: ${r.dss_cert_count} certs, ${r.dss_ocsp_count} OCSP, ${r.dss_crl_count} CRL</span>` : `<span class="badge badge-warn">No /DSS</span>`}
           </div>
         </div>`;
@@ -516,9 +631,9 @@
         html += `
           <div class="sig-card">
             <div class="sig-card-head">
-              <strong>${s.field_name || 'Signature'}</strong>
+              <strong>${escapeHTML(s.field_name || 'Signature')}</strong>
               <div style="display:flex; gap:6px;">
-                <span class="badge badge-blue">${s.detected_level}</span>
+                <span class="badge badge-blue">${escapeHTML(s.detected_level)}</span>
                 <span class="badge ${s.valid ? 'badge-ok' : 'badge-err'}">${s.valid ? 'VALID' : 'INVALID'}</span>
               </div>
             </div>
@@ -531,29 +646,35 @@
               ${s.revocation ? chkHTML('Revocation', revOK, revStatus) : ''}
             </div>
             <div class="sig-meta">
-              ${s.signer ? `<div><strong>Signer:</strong> ${s.signer.subject} (Serial ${s.signer.serial_number})</div>` : ''}
-              ${s.timestamp && s.timestamp.present ? `<div><strong>Timestamp:</strong> ${s.timestamp.time}</div>` : ''}
-              ${s.reason ? `<div><strong>Reason:</strong> ${s.reason}${s.location ? ' &bull; <strong>Location:</strong> ' + s.location : ''}</div>` : ''}
+              ${s.timestamp?.tsa_cert ? `<div><strong>Timestamp authority:</strong> ${escapeHTML(s.timestamp.tsa_cert.common_name)}</div>` : ''}
+              ${s.signer ? `<div><strong>Signer:</strong> ${escapeHTML(s.signer.subject)} (Serial ${escapeHTML(s.signer.serial_number)})</div>` : ''}
+              ${s.timestamp && s.timestamp.present ? `<div><strong>Timestamp:</strong> ${escapeHTML(s.timestamp.time)}</div>` : ''}
+              ${s.reason ? `<div><strong>Reason:</strong> ${escapeHTML(s.reason)}${s.location ? ' &bull; <strong>Location:</strong> ' + escapeHTML(s.location) : ''}</div>` : ''}
             </div>
-            ${s.errors && s.errors.length ? `<div class="sig-errors"><strong>Errors:</strong> ${s.errors.join(' | ')}</div>` : ''}
+            ${s.errors && s.errors.length ? `<div class="sig-errors"><strong>Errors:</strong> ${escapeHTML(s.errors.join(' | '))}</div>` : ''}
           </div>`;
       }
 
       html += `
         <details>
           <summary>View raw JSON validation report</summary>
-          <pre>${JSON.stringify(r, null, 2)}</pre>
+          <pre>${escapeHTML(JSON.stringify(r, null, 2))}</pre>
         </details>`;
       box.innerHTML = html;
     }
 
-    async function runSign(formEl, overridePDFBytes = null, overrideX = null) {
+    async function runSign(formEl, overridePDFBytes = null, overrideX = null, quickDemo = false) {
       const toast = document.getElementById('signToast');
       toast.className = 'toast';
       toast.textContent = 'Signing PDF...';
       try {
         const fd = new FormData(formEl);
-        if (!document.getElementById('visibleCheck').checked) fd.delete('visible');
+        if (!document.getElementById('visibleCheck').checked) {
+          fd.delete('visible');
+          fd.delete('image');
+        }
+        if (quickDemo) fd.delete('image');
+        if (fd.get('level') === 'b') fd.delete('tsa_url');
         if (overrideX !== null) fd.set('x', String(overrideX));
 
         const useDemo = document.getElementById('useDemoKit').checked;
@@ -564,6 +685,8 @@
           fd.set('file', new Blob([pdf], { type: 'application/pdf' }), 'demo-agreement.pdf');
         }
         if (useDemo) {
+          fd.delete('cert');
+          fd.delete('key');
           const p12 = await fetchDemoAsset('/v1/demo/signer.p12');
           fd.set('p12', new Blob([p12], { type: 'application/x-pkcs12' }), 'demo-signer.p12');
           fd.set('password', 'demo');
@@ -577,7 +700,12 @@
         const signedBuf = await res.arrayBuffer();
         const lvl = fd.get('level').toUpperCase();
         showPDF(signedBuf, `Signed PDF (PAdES-B-${lvl})`, `signed-${lvl.toLowerCase()}.pdf`, true);
-        await validateBytes(new Uint8Array(signedBuf), useDemo);
+        const report = await validateBytes(new Uint8Array(signedBuf), useDemo);
+        if (!report.valid) {
+          toast.className = 'toast err';
+          toast.textContent = 'PDF signed, but validation failed. See the report.';
+          return;
+        }
         toast.className = 'toast ok';
         toast.textContent = `Signed & validated successfully (${signedBuf.byteLength} bytes).`;
       } catch (err) {
@@ -592,11 +720,13 @@
     });
 
     document.getElementById('quickDemoBtn').addEventListener('click', () => {
+      document.querySelector('[data-tab="sign"]').click();
       document.getElementById('useDemoKit').checked = true;
+      document.getElementById('kit').classList.remove('hidden');
       document.getElementById('customSignUploads').classList.add('hidden');
       document.querySelector('.pill[data-level="lt"]').click();
-      document.getElementById('tsaUrlInput').value = demoTSA;
-      runSign(document.getElementById('signForm'));
+      tsaInput.value = '';
+      runSign(document.getElementById('signForm'), null, null, true);
     });
 
     document.getElementById('loadUnsignedBtn').addEventListener('click', async () => {
@@ -614,10 +744,18 @@
     });
 
     // Tamper 1 byte inside the PDF content to prove PAdES integrity protection!
-    document.getElementById('tamperBtn').addEventListener('click', async () => {
+    tamperBtn.addEventListener('click', async () => {
       if (!currentPDFBytes) return;
+      if (originalPDF) {
+        const {bytes, title, name, report} = originalPDF;
+        showPDF(bytes, title, name, true);
+        if (report) renderReport(report);
+        document.getElementById('valToast').textContent = '';
+        return;
+      }
+      const original = {bytes: currentPDFBytes, title: currentTitle, name: currentPDFName, report: currentReport};
       const tampered = new Uint8Array(currentPDFBytes);
-      const needle = new TextEncoder().encode('ELECTRONIC SIGNATURE DEMO AGREEMENT');
+      const needle = new TextEncoder().encode('Design services agreement');
       let idx = -1;
       for (let i = 0; i <= tampered.length - needle.length; i++) {
         let match = true;
@@ -627,12 +765,19 @@
         if (match) { idx = i; break; }
       }
       if (idx >= 0) {
-        tampered[idx] = tampered[idx] === 69 ? 88 : 69; // E -> X
+        tampered[idx] = 88; // Design -> Xesign
       } else {
         tampered[Math.min(32, tampered.length - 1)] ^= 0x01;
       }
-      showPDF(tampered, 'TAMPERED PDF (1 Byte Mutated)', 'tampered.pdf', true);
-      await validateBytes(tampered, document.getElementById('trustDemoCA').checked);
+      showPDF(tampered, 'Tampered copy', 'tampered.pdf', true, original);
+      try {
+        await validateBytes(tampered, document.getElementById('trustDemoCA').checked);
+      } catch (error) {
+        if (originalPDF !== original) return;
+        const box = document.getElementById('reportBox');
+        box.textContent = 'Could not validate the tampered copy. ' + error.message;
+        box.classList.remove('hidden');
+      }
     });
 
     // Co-sign: add a 2nd signature next to the 1st one
@@ -691,7 +836,12 @@
         }
         const extBuf = await res.arrayBuffer();
         showPDF(extBuf, 'Extended PDF (PAdES-B-LT)', 'extended-lt.pdf', true);
-        await validateBytes(new Uint8Array(extBuf), document.getElementById('trustDemoCA').checked);
+        const report = await validateBytes(new Uint8Array(extBuf), document.getElementById('trustDemoCA').checked);
+        if (!report.valid) {
+          toast.className = 'toast err';
+          toast.textContent = 'PDF extended, but validation failed. See the report.';
+          return;
+        }
         toast.className = 'toast ok';
         toast.textContent = 'Extended with /DSS + /VRI and validated.';
       } catch (err) {

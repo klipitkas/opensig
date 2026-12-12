@@ -64,11 +64,13 @@ type sessionShard struct {
 
 // Server implements the concurrency-safe HTTP REST API for PAdES operations.
 type Server struct {
-	cfg          Config
-	mux          *http.ServeMux
-	shards       [numSessionShards]sessionShard
-	sessionCount atomic.Int64
-	demo         demoKit
+	cfg                Config
+	mux                *http.ServeMux
+	shards             [numSessionShards]sessionShard
+	sessionCount       atomic.Int64
+	demo               demoKit
+	demoTSALabel       string
+	demoTimestampRoots func(*http.Request, []byte, *x509.CertPool) *x509.CertPool
 }
 
 func (s *Server) shardFor(sessionID string) *sessionShard {
@@ -105,7 +107,7 @@ func New(cfg Config) *Server {
 		s.shards[i].sessions = make(map[string]preparedSession)
 	}
 	if cfg.EnableUI || cfg.EnableDemo {
-		s.mux.HandleFunc("GET /{$}", s.handleUI)
+		s.registerStudio()
 	}
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.HandleFunc("GET /openapi.yaml", s.handleOpenAPI)
@@ -158,14 +160,9 @@ func (s *Server) Handler() http.Handler {
 	return s.mux
 }
 
-func (s *Server) handleUI(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(uiHTML)
-}
-
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
+		"demo_tsa_label":       s.demoTSALabel,
 		"demo_enabled":         s.demoEnabled(),
 		"allow_custom_tsa_url": s.cfg.AllowCustomTSAURL || s.demoEnabled(),
 	})
@@ -475,12 +472,16 @@ func (s *Server) handleValidate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var timestampRoots *x509.CertPool
 	roots := s.cfg.DefaultTrustRoots
 	if caPEM, err := readFormFile(r, "ca"); err == nil && len(caPEM) > 0 {
 		roots, err = pades.LoadCertPoolPEM(caPEM)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid 'ca': %v", err))
 			return
+		}
+		if s.demoTimestampRoots != nil {
+			timestampRoots = s.demoTimestampRoots(r, caPEM, roots)
 		}
 	}
 
@@ -495,6 +496,7 @@ func (s *Server) handleValidate(w http.ResponseWriter, r *http.Request) {
 
 	report, err := pades.Validate(r.Context(), pdfBytes, pades.ValidateOptions{
 		TrustRoots:          roots,
+		TimestampRoots:      timestampRoots,
 		CheckRevocation:     checkRev,
 		AllowLiveRevocation: allowLive,
 		HTTPClient:          s.cfg.HTTPClient,
